@@ -1,0 +1,53 @@
+From cee6accaea7f8965b3d714d2d599dd41e2cb7311 Mon Sep 17 00:00:00 2001
+From: Madhavan P <port@local>
+Date: Sat, 12 Dec 2026 12:16:30 +0530
+Subject: [PATCH 2/3] stream: support QNX serial bit rates
+
+On QNX the regular-Linux branch fails to build because B460800/B921600
+are not defined. QNX encodes speed_t as the numeric bit rate, so use the
+numeric table there and keep the full 300..921600 range. Also define
+_QNX_SOURCE in rtklib.h alongside the existing _DARWIN_C_SOURCE.
+---
+ src/rtklib.h |  3 +++
+ src/stream.c | 11 +++++++++++
+ 2 files changed, 14 insertions(+)
+
+diff --git a/src/rtklib.h b/src/rtklib.h
+index aff1734..9c4245a 100644
+--- a/src/rtklib.h
++++ b/src/rtklib.h
+@@ -33,6 +33,9 @@
+ #ifdef __APPLE__
+ #define _DARWIN_C_SOURCE
+ #endif
++#if defined(__QNX__) && !defined(_QNX_SOURCE)
++#define _QNX_SOURCE   /* expose BSD/QNX extensions (sockets, termios rates) */
++#endif
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <stdarg.h>
+diff --git a/src/stream.c b/src/stream.c
+index 1fe5e92..a835428 100644
+--- a/src/stream.c
++++ b/src/stream.c
+@@ -384,6 +384,17 @@ static serial_t *openserial(const char *path, int mode, char *msg)
+     const speed_t bs[]={
+         B300,B600,B1200,B2400,B4800,B9600,B19200,B38400,B57600,B115200,B230400
+     };
++#elif defined(__QNX__)
++    /* QNX: speed_t is the numeric bit rate (B9600 == 9600), so rates above
++       B115200 are passed directly; the serial driver decides what it supports */
++    const int br[]={
++        300,600,1200,2400,4800,9600,19200,38400,57600,115200,230400,460800,
++        921600
++    };
++    const speed_t bs[]={
++        300,600,1200,2400,4800,9600,19200,38400,57600,115200,230400,460800,
++        921600
++    };
+ #else /* regular Linux with higher baudrates */
+     const int br[]={
+         300,600,1200,2400,4800,9600,19200,38400,57600,115200,230400,460800,
+-- 
+2.43.0
+

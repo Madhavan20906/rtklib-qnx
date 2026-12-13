@@ -1,0 +1,106 @@
+# rtklib-qnx: centimeter-level GNSS positioning (RTKLIB) on QNX 8.0
+
+**Category:** Open-Source Contribution & Ports · **Upstream:** https://github.com/rtklibexplorer/RTKLIB (pinned to `c89aadd`, 2026-12-10) · **Target:** QNX SDP 8.0, x86_64 (VMware) and aarch64le (Raspberry Pi 4/5) · **Toolchain:** `qcc` / `q++` via CMake
+
+[RTKLIB](https://github.com/rtklibexplorer/RTKLIB) is the most widely used open-source engine for **RTK and PPP GNSS positioning**. It turns raw satellite measurements from a rover receiver and a base station into a position accurate to a few centimeters. Autonomous vehicles, agricultural robots, drones and survey equipment use it, and it is exactly the kind of workload that runs next to control software on a safety-relevant computer. Before this port it did not build for QNX: it had no QNX handling, and it is absent from [qnx-ports](https://github.com/qnx-ports/build-files) and [oss.qnx.com](https://oss.qnx.com).
+
+This repository is the porting work only. Upstream is referenced by URL and commit, not forked.
+
+| | |
+|---|---|
+| `patches/` | 3 upstream-ready patches (`git format-patch`, with rationale in each commit message) |
+| `qnx/` | CMake toolchains for QNX 8.0 x86_64 and aarch64le |
+| `scripts/build-qnx.sh` / `.bat` | fetch upstream at the pinned commit → apply patches → cross-build → stage for the target |
+| `scripts/run_tests_qnx.sh` | on-target test runner: RTKLIB unit tests + bit-for-bit regression against Linux reference outputs |
+| `expected/` | reference outputs produced on Linux x86_64 from the same patched sources |
+| `bench/rtkbench.c` | **QNX real-time benchmark**: per-epoch RTK solve latency, release jitter and deadline misses under load |
+
+## Demo
+
+`<YouTube link>`
+
+## What had to change (and why)
+
+Found with [qnx-port-doctor](https://github.com/Madhavan20906/qnx-port-doctor) (`qnx-port-doctor scan RTKLIB --sdp $QNX_TARGET --generate`), then confirmed by building:
+
+| Patch | Problem on QNX | Fix |
+|---|---|---|
+| `0001` cmake | `target_link_libraries(rtklib m pthread)` hard-codes a Linux library name. The stream layer uses BSD sockets, which QNX keeps in **libsocket**. | Link `Threads::Threads` (correct on every platform) and add `socket` when `CMAKE_SYSTEM_NAME` is `QNX`. |
+| `0002` stream | Serial setup takes the "regular Linux" branch, which uses `B460800`/`B921600`. Those macros are not part of QNX's termios, so the build fails. | New `__QNX__` branch. QNX encodes `speed_t` as the numeric bit rate, so the full 300–921600 table is kept (the u-blox/Septentrio receivers RTK users run at 460800+ still work). Also defines `_QNX_SOURCE` beside the existing `_DARWIN_C_SOURCE`. |
+| `0003` tests | `find_package(BLAS/LAPACK REQUIRED)` makes the **whole project fail to configure** when they are absent. The QNX SDP does not ship them, and RTKLIB only uses them with `-DLAPACK`. | Look them up `QUIET`ly and link them only if found. This also fixes configuring on minimal Linux hosts (verified: unpatched upstream fails to configure without BLAS). |
+
+All three patches keep Linux green: patched upstream passes **70/70** of its own CTest suite natively (and in CI, `.github/workflows/native.yml`).
+
+## Build (host: Windows or Linux)
+
+Requirements: QNX SDP 8.0 (free via QNX Everywhere), git, CMake ≥ 3.16, Ninja (`pip install cmake ninja`).
+
+```bat
+:: Windows, in a shell where qnxsdp-env.bat has been run
+scripts\build-qnx.bat x86_64          :: or aarch64le for a Raspberry Pi
+```
+```sh
+# Linux
+. ~/qnx800/qnxsdp-env.sh && sh scripts/build-qnx.sh x86_64
+```
+
+The result is `stage/rtklib-x86_64/`, containing `bin/` (rnx2rtkp, convbin, pos2kml, rtkrcv, str2str, rtkbench, cpu_load), `lib/librtklib.so`, unit-test binaries, test data, reference outputs and `run_tests_qnx.sh`.
+
+## Run and verify on the QNX target
+
+```sh
+scp -r stage/rtklib-x86_64 root@<target-ip>:
+ssh root@<target-ip>
+cd rtklib-x86_64 && sh run_tests_qnx.sh
+```
+
+`run_tests_qnx.sh` runs:
+1. **RTKLIB's unit tests**: matrix, time, coordinates, RINEX, LAMBDA, atmosphere, ephemerides, geoid, PPP, IONEX, TLE, FTP/HTTP download lifecycle (14 scenarios), NTRIP caster timeout.
+2. **Positioning regression**: `rnx2rtkp` in single, DGPS, kinematic RTK, combined forward/backward RTK and static modes. Every epoch is compared with the Linux reference: same epochs, same fix/float quality flags, positions within 1e-7° (≈ 1 cm).
+3. **Receiver decoding regression**: `convbin` u-blox raw → RINEX, line-for-line identical.
+
+The runner has been validated on the host: 34/34 pass, it is POSIX `sh` (checked under `dash`), and a deliberately corrupted reference makes it report the mismatch.
+
+| Platform | Unit tests | Positioning regression | convbin | Total |
+|---|---|---|---|---|
+| Linux x86_64 (host, reference) | 28/28 | 5/5 identical | identical | **34/34** |
+| **QNX 8.0 x86_64 (VMware)** | `__/28` | `__/5` | `__` | `__/34` |
+
+## Real-time benchmark (the QNX part)
+
+`rtkbench` replays the rover/base observations through `rtkpos()`, the function `rtkrcv` calls for every live epoch. In paced mode the epochs are released by an absolute `CLOCK_MONOTONIC` timer, like a receiver streaming at 10 Hz. It measures solve latency with `ClockCycles()` and reports release jitter and deadline misses, which decide whether RTK output can feed a control loop. On the same data its fix/float statistics and final position match `rnx2rtkp` exactly.
+
+```sh
+export LD_LIBRARY_PATH=$PWD/lib
+D=test/data/rinex; IN="-r $D/07590920.05o -b $D/30400920.05o -n $D/30400920.05n"
+./bin/rtkbench $IN -l 50 -P 100 -p 40 -L          # 10 Hz, SCHED_FIFO 40, memory locked
+./bin/cpu_load -p 10 &                            # saturate every core at priority 10
+./bin/rtkbench $IN -l 50 -P 100 -p 40 -L          # RT priority: should be unaffected
+./bin/rtkbench $IN -l 50 -P 100 -p 10             # same priority as the load: watch misses
+slay cpu_load
+```
+
+| Condition (10 Hz, 6000 epochs) | Solve p50 / p99 / max | Release jitter p99 / max | Deadline misses |
+|---|---|---|---|
+| Linux host, idle, default priority (reference) | 315 / 582 / 1458 µs | 206 / 512 µs | 0 |
+| QNX, idle, `-p 40 -L` | `__` | `__` | `__` |
+| QNX, `cpu_load -p 10` on all cores, `-p 40 -L` | `__` | `__` | `__` |
+| QNX, same load, `-p 10` | `__` | `__` | `__` |
+
+## Upstreaming
+
+The patches are written for upstream (one concern per commit, rationale in the message, Linux behaviour unchanged). PR: `<link once opened>`.
+
+## Notes and limitations
+
+- `rtkrcv` and `str2str` build and start. Live operation with a physical receiver over a serial port was not tested (no GNSS hardware); the serial bit-rate patch follows QNX termios semantics.
+- Qt GUI apps are not built (Qt is not part of the default SDP).
+- `expected/` can be regenerated with `NATIVE=1 sh scripts/build-qnx.sh` and the commands in `run_tests_qnx.sh`.
+
+## Project history
+
+Created during the QNX Global Hackathon submission period (Nov 2 – Dec 15, 2026).
+
+## License
+
+BSD 2-Clause (matching upstream RTKLIB). See `LICENSE`.

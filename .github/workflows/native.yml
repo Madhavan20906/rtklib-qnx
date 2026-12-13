@@ -1,0 +1,12 @@
+# The QNX build needs the QNX SDP (not available in CI); this job proves the
+# patches keep Linux building and that the reference outputs are reproducible.
+name: patches-keep-linux-green
+on: [push, pull_request]
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: NATIVE=1 sh scripts/build-qnx.sh
+      - run: sh stage/rtklib-native/run_tests_qnx.sh

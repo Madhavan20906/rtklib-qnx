@@ -9,4 +9,4 @@
 | 0:45–1:00 | Host: `scripts\build-qnx.bat x86_64` (sped up) | "One command fetches upstream at a pinned commit, patches it and cross-builds with qcc." |
 | 1:00–1:35 | VM: `sh run_tests_qnx.sh` | Let it scroll. "RTKLIB's own unit tests, then positioning in five modes compared epoch by epoch with Linux, then receiver decoding line for line." Freeze on "34 passed, 0 failed". |
 | 1:35–2:15 | VM: `rtkbench` three runs (idle/RT, load/RT, load/naive) | "rtkbench feeds real GNSS data through RTKLIB's live solver at 10 Hz. At real-time priority, with every core saturated, solve latency stays at [FILL] and there are zero misses. At the same priority as the load: [FILL] misses. That's why this belongs on QNX." |
-| 2:15–2:30 | README upstreaming section | "Patches are going upstream, and I fixed a small issue in paho.mqtt.c along the way. Repo, patches and numbers are on GitHub." |
+| 2:15–2:30 | `out/report.html` in the browser: precision plot, then the response-time chart | "Every fixed solution computed on QNX sits within about a centimeter. And the timing chart shows why RTK belongs on an RTOS. Patches are going upstream; everything is on GitHub." |

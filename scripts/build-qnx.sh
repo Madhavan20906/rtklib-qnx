@@ -34,5 +34,5 @@ cp "$SRC"/test/utest/t_* "$ST/test/utest/" 2>/dev/null || true
 rm -f "$ST"/test/utest/t_*.c
 cp "$SRC"/test/utest/*.out "$ST/test/utest/" 2>/dev/null || true
 cp -r "$SRC/test/data" "$ST/test/"
-cp -r "$ROOT/expected" "$ROOT/scripts/run_tests_qnx.sh" "$ST/"
+cp -r "$ROOT/expected" "$ROOT/scripts/run_tests_qnx.sh" "$ROOT/scripts/bench_qnx.sh" "$ST/"
 echo "staged: $ST   (copy it to the target, then: cd rtklib-$OUT && sh run_tests_qnx.sh)"

@@ -9,10 +9,12 @@
  * whether RTK output can feed a vehicle or robot control loop.
  *
  *   rtkbench -r rover.obs -b base.obs -n nav [-x X -y Y -z Z]
- *            [-m kin|static|dgps] [-l loops] [-P period_ms] [-p prio] [-L]
+ *            [-m kin|static|dgps] [-l loops] [-P period_ms] [-p prio] [-L] [-o epochs.csv]
  *
  *   -p prio   run SCHED_FIFO at this priority (QNX: 1..63 for normal users as root)
  *   -L        mlockall(): pre-fault and lock memory (standard RT practice)
+ *   -o file   write one CSV row per epoch (loop, epoch, solve_us, jitter_us, quality, lat, lon, h)
+ *             for scripts/make_report.py
  */
 #include <errno.h>
 #include <pthread.h>
@@ -71,18 +73,18 @@ static double hist_max(const uint32_t *h)
 static void usage(void)
 {
     fprintf(stderr, "usage: rtkbench -r rover.obs -b base.obs -n nav [-x X -y Y -z Z] "
-                    "[-m kin|static|dgps] [-l loops] [-P period_ms] [-p prio] [-L] [-q]\n");
+                    "[-m kin|static|dgps] [-l loops] [-P period_ms] [-p prio] [-L] [-q] [-o epochs.csv]\n");
     exit(2);
 }
 
 int main(int argc, char **argv)
 {
-    const char *frov = NULL, *fbase = NULL, *fnav = NULL, *mode = "kin";
+    const char *frov = NULL, *fbase = NULL, *fnav = NULL, *mode = "kin", *fcsv = NULL;
     double rb[3] = { -3978241.958, 3382840.234, 3649900.853 };  /* base of RTKLIB test data */
     int loops = 20, prio = 0, lock = 0, quiet = 0, opt;
     double period_ms = 0;
 
-    while ((opt = getopt(argc, argv, "r:b:n:x:y:z:m:l:P:p:Lq")) != -1) {
+    while ((opt = getopt(argc, argv, "r:b:n:x:y:z:m:l:P:p:Lqo:")) != -1) {
         switch (opt) {
         case 'r': frov = optarg; break;
         case 'b': fbase = optarg; break;
@@ -96,6 +98,7 @@ int main(int argc, char **argv)
         case 'p': prio = atoi(optarg); break;
         case 'L': lock = 1; break;
         case 'q': quiet = 1; break;
+        case 'o': fcsv = optarg; break;
         default: usage();
         }
     }
@@ -155,6 +158,12 @@ int main(int argc, char **argv)
     if (prio) printf("          SCHED_FIFO priority %d\n", prio);
     if (period_ns) printf("          epoch period %.1f ms (%.1f Hz)\n", period_ms, 1000.0 / period_ms);
 
+    FILE *csv = NULL;
+    if (fcsv) {
+        if (!(csv = fopen(fcsv, "w"))) { perror(fcsv); return 1; }
+        fprintf(csv, "loop,epoch,solve_us,jitter_us,quality,lat,lon,h\n");
+    }
+
     rtk_t rtk;
     for (int l = 0; l < loops; l++) {
         rtkinit(&rtk, &popt);
@@ -182,10 +191,17 @@ int main(int argc, char **argv)
 
             hist_add(g_hist_solve, dt);
             sum_ms += dt / 1e6;
+            uint64_t jit = 0;
             if (period_ns) {
-                uint64_t jit = woke > release ? woke - release : 0;
+                jit = woke > release ? woke - release : 0;
                 hist_add(g_hist_jit, jit);
                 if (jit + dt > period_ns) misses++;
+            }
+            if (csv) {
+                double p[3] = {0, 0, 0};
+                if (rtk.sol.stat) ecef2pos(rtk.sol.rr, p);
+                fprintf(csv, "%d,%d,%.2f,%.2f,%d,%.9f,%.9f,%.4f\n", l, e, dt / 1e3, jit / 1e3,
+                        rtk.sol.stat, p[0] * R2D, p[1] * R2D, p[2]);
             }
             epochs++;
             if (rtk.sol.stat == SOLQ_FIX) nfix++;
@@ -210,6 +226,7 @@ int main(int argc, char **argv)
     if (period_ns)
         printf("release jitter: p50 %.0f us  p99 %.0f us  max %.0f us   deadline misses: %ld / %ld\n",
                hist_pct(g_hist_jit, 0.5), hist_pct(g_hist_jit, 0.99), hist_max(g_hist_jit), misses, epochs);
+    if (csv) fclose(csv);
     freeobs(&obs);
     freenav(&nav, 0xFF);
     return 0;

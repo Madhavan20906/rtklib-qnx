@@ -7,11 +7,13 @@ cd "$(dirname "$0")"
 HERE=$(pwd)
 export LD_LIBRARY_PATH="$HERE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 PASS=0; FAIL=0; OUT="$HERE/out"; rm -rf "$OUT"; mkdir -p "$OUT"
-ok()   { PASS=$((PASS+1)); printf "  PASS  %s\n" "$1"; }
-bad()  { FAIL=$((FAIL+1)); printf "  FAIL  %s  %s\n" "$1" "$2"; }
+RES="$OUT/results.txt"
+ok()   { PASS=$((PASS+1)); printf "  PASS  %s\n" "$1"; printf "PASS|%s|%s\n" "$SECTION" "$1" >> "$RES"; }
+bad()  { FAIL=$((FAIL+1)); printf "  FAIL  %s  %s\n" "$1" "$2"; printf "FAIL|%s|%s %s\n" "$SECTION" "$1" "$2" >> "$RES"; }
 
 echo "== platform: $(uname -a)"
-echo "== 1. unit tests"
+echo "PLATFORM|$(uname -a)" > "$RES"
+echo "== 1. unit tests"; SECTION="RTKLIB unit tests"
 cd "$HERE/test/utest"
 for t in t_matrix t_time t_coord t_rinex t_lambda t_atmos t_misc t_preceph t_gloeph t_geoid t_ppp t_ionex t_tle; do
     [ -x "./$t" ] || { bad "$t" "(binary missing)"; continue; }
@@ -46,7 +48,7 @@ cmp_pos() {
       }' "$1" "$2"
 }
 
-echo "== 2. rnx2rtkp regression (reference: Linux x86_64)"
+echo "== 2. rnx2rtkp regression (reference: Linux x86_64)"; SECTION="Positioning vs Linux reference"
 D=test/data/rinex
 BASE="-r -3978241.958 3382840.234 3649900.853"
 run() {  # name, rnx2rtkp args...
@@ -60,7 +62,7 @@ run kinematic           -p 2 -f 2 -sys G -m 15 $BASE $D/07590920.05o $D/30400920
 run kinematic_combined  -p 2 -c -f 2 -sys G -m 15 $BASE $D/07590920.05o $D/30400920.05o $D/30400920.05n
 run static              -p 3 $BASE $D/07590920.05o $D/30400920.05o $D/30400920.05n
 
-echo "== 3. convbin regression (u-blox raw -> RINEX)"
+echo "== 3. convbin regression (u-blox raw -> RINEX)"; SECTION="Receiver decoding"
 ./bin/convbin test/data/rcvraw/ubx_20080526.ubx -o "$OUT/convbin_ubx.obs" -n "$OUT/convbin_ubx.nav" \
     -f 1 -ts 2008/5/26 6:00 -te 2008/5/26 6:10 > /dev/null 2>&1
 if r=$(awk 'FNR==1{f++} /END OF HEADER/{h[f]=1; next} h[f]{ if (f==1) e[++ne]=$0; else g[++ng]=$0 }
@@ -72,4 +74,6 @@ then ok "convbin ubx: $r"; else bad "convbin ubx" "$r"; fi
 
 echo
 echo "== result: $PASS passed, $FAIL failed"
+echo "TOTAL|$PASS|$FAIL" >> "$RES"
+echo "   results for the HTML report: out/   (copy it to the host, then: python scripts/make_report.py out)"
 [ "$FAIL" -eq 0 ]

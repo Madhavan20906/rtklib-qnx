@@ -30,4 +30,5 @@ copy /y "%SRC%\test\utest\*.out" "%ST%\test\utest\" >nul 2>&1
 xcopy /e /i /q "%SRC%\test\data" "%ST%\test\data" >nul
 xcopy /e /i /q "%ROOT%\expected" "%ST%\expected" >nul
 copy /y "%ROOT%\scripts\run_tests_qnx.sh" "%ST%\" >nul
+copy /y "%ROOT%\scripts\bench_qnx.sh" "%ST%\" >nul
 echo staged: %ST%   (scp -r it to the target, then: cd rtklib-%ARCH% ^&^& sh run_tests_qnx.sh)

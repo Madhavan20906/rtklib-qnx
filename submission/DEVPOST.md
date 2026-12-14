@@ -20,6 +20,7 @@ Autonomous vehicles, agricultural robots and drones need positions accurate to c
 - **Three upstream-ready patches** that make RTKLIB build on QNX 8.0 (and keep Linux green).
 - **One-command build** from Windows or Linux: fetch upstream at a pinned commit, apply the patches, cross-build with `qcc`, and stage everything the target needs.
 - **On-target verification:** RTKLIB's own unit tests (28), plus positioning output in 5 modes (single, DGPS, kinematic RTK, combined RTK, static) compared epoch by epoch with Linux reference results, plus u-blox raw → RINEX decoding compared line for line.
+- **A results page** (`make_report.py`): a centimeter precision plot of the RTK solutions computed on QNX, the check matrix, and response-time distributions for each benchmark condition against the 100 ms epoch deadline.
 - **`rtkbench`**, a QNX real-time benchmark: it feeds recorded rover/base data through `rtkpos()` (the function the live server calls each epoch) at a paced 10 Hz and measures solve latency (`ClockCycles()`), release jitter and deadline misses, at real-time vs normal priority, with all cores saturated by a competing load.
 
 ## The patches (and why)
@@ -35,6 +36,7 @@ Autonomous vehicles, agricultural robots and drones need positions accurate to c
 
 | rtkbench, 10 Hz | Solve p99 / max | Jitter p99 / max | Misses |
 |---|---|---|---|
+| Linux host reference, loaded, prio 40 | 807 µs | 50 ms | 0 |
 | QNX idle, prio 40 + mlockall | [FILL] | [FILL] | [FILL] |
 | QNX, all cores loaded, prio 40 | [FILL] | [FILL] | [FILL] |
 | QNX, all cores loaded, prio 10 (same as load) | [FILL] | [FILL] | [FILL] |

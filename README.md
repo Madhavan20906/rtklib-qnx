@@ -14,6 +14,8 @@ This repository is the porting work only. Upstream is referenced by URL and comm
 | `scripts/run_tests_qnx.sh` | on-target test runner: RTKLIB unit tests + bit-for-bit regression against Linux reference outputs |
 | `expected/` | reference outputs produced on Linux x86_64 from the same patched sources |
 | `bench/rtkbench.c` | **QNX real-time benchmark**: per-epoch RTK solve latency, release jitter and deadline misses under load |
+| `scripts/bench_qnx.sh` | runs the three benchmark conditions on the target |
+| `scripts/make_report.py` | turns a target run into a **results page**: centimeter precision plot, check matrix, response-time distributions |
 
 ## Demo
 
@@ -51,8 +53,13 @@ The result is `stage/rtklib-x86_64/`, containing `bin/` (rnx2rtkp, convbin, pos2
 ```sh
 scp -r stage/rtklib-x86_64 root@<target-ip>:
 ssh root@<target-ip>
-cd rtklib-x86_64 && sh run_tests_qnx.sh
+cd rtklib-x86_64 && sh run_tests_qnx.sh && sh bench_qnx.sh     # LOOPS=5 sh bench_qnx.sh for a quick run
+# back on the host:
+scp -r root@<target-ip>:rtklib-x86_64/out .
+python scripts/make_report.py out                                # -> out/report.html
 ```
+
+![Results page (preview from a Linux host run; replace with the QNX run)](docs/report-preview.png)
 
 `run_tests_qnx.sh` runs:
 1. **RTKLIB's unit tests**: matrix, time, coordinates, RINEX, LAMBDA, atmosphere, ephemerides, geoid, PPP, IONEX, TLE, FTP/HTTP download lifecycle (14 scenarios), NTRIP caster timeout.
@@ -80,9 +87,11 @@ D=test/data/rinex; IN="-r $D/07590920.05o -b $D/30400920.05o -n $D/30400920.05n"
 slay cpu_load
 ```
 
-| Condition (10 Hz, 6000 epochs) | Solve p50 / p99 / max | Release jitter p99 / max | Deadline misses |
+| Condition (10 Hz) | Solve p50 / p99 / max | Release jitter p99 / max | Deadline misses |
 |---|---|---|---|
-| Linux host, idle, default priority (reference) | 315 / 582 / 1458 µs | 206 / 512 µs | 0 |
+| Linux host, idle, prio 40 (reference) | 660 µs / 1.1 ms / 1.3 ms | 418 / 893 µs | 0 / 360 |
+| Linux host, all cores loaded, prio 40 (reference) | 551 µs / 807 µs / 2.5 ms | **50 / 50 ms** | 0 / 360 |
+| Linux host, all cores loaded, prio 10 (reference) | 677 µs / 987 µs / 1.8 ms | 126 / 138 ms | **15 / 360** |
 | QNX, idle, `-p 40 -L` | `__` | `__` | `__` |
 | QNX, `cpu_load -p 10` on all cores, `-p 40 -L` | `__` | `__` | `__` |
 | QNX, same load, `-p 10` | `__` | `__` | `__` |

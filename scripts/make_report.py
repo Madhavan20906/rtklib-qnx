@@ -92,7 +92,7 @@ def target_plot(pts):
     cx = cy = size / 2
     out = [f'<svg viewBox="0 0 {size} {size}" role="img" aria-label="Horizontal scatter of RTK solutions in centimeters">']
     for r in (1, 2, 5, 10):
-        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * k:.1f}" class="ring"/>'
+        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * k:.1f}" class="ring"/>' +
                    (f'<text x="{cx + r * k - 3:.1f}" y="{cy + 13}" class="rl" text-anchor="end">{r} cm</text>' if r > 1 else ""))
     out.append(f'<line x1="{cx - half}" y1="{cy}" x2="{cx + half}" y2="{cy}" class="axis"/>'
                f'<line x1="{cx}" y1="{cy - half}" x2="{cx}" y2="{cy + half}" class="axis"/>'

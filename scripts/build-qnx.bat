@@ -7,7 +7,7 @@ if "%ARCH%"=="" set ARCH=x86_64
 if "%QNX_TARGET%"=="" (echo Run qnxsdp-env.bat first & exit /b 1)
 set ROOT=%~dp0..
 for /f "tokens=1,2 delims==" %%a in (%ROOT%\UPSTREAM) do set %%a=%%b
-set SRC=%ROOT%\upstream
+set SRC=%ROOT%\rtklib-src
 set TC=-DCMAKE_TOOLCHAIN_FILE=%ROOT%\qnx\qnx-%ARCH%.cmake
 if not exist "%SRC%\.git" (
   git clone --quiet %url% "%SRC%" || exit /b 1

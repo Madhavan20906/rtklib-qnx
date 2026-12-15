@@ -8,7 +8,7 @@ ARCH=${1:-x86_64}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/UPSTREAM"
 url=${UPSTREAM_URL:-$url}
-SRC="$ROOT/upstream"
+SRC="$ROOT/rtklib-src"
 if [ "${NATIVE:-0}" = 1 ]; then TC=""; OUT=native; else
   : "${QNX_TARGET:?source qnxsdp-env.sh first (or NATIVE=1)}"
   TC="-DCMAKE_TOOLCHAIN_FILE=$ROOT/qnx/qnx-$ARCH.cmake"; OUT=$ARCH; fi

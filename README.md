@@ -10,7 +10,7 @@
 [![native](https://github.com/Madhavan20906/rtklib-qnx/actions/workflows/native.yml/badge.svg)](https://github.com/Madhavan20906/rtklib-qnx/actions/workflows/native.yml)
 [![License: BSD-2-Clause](https://img.shields.io/badge/License-BSD--2--Clause-4D585C)](LICENSE)
 
-**[Demo video (2:39)](VIDEO_LINK)** · **[Upstream PR](https://github.com/rtklibexplorer/RTKLIB/pull/975)** · **[Results on QNX](#results-on-the-qnx-80-target)** · **[Build](#build-host-windows-or-linux)**
+**[Demo video (2:39)](https://youtu.be/2PndIxQ5CZo)** · **[Upstream PR](https://github.com/rtklibexplorer/RTKLIB/pull/975)** · **[Results on QNX](#results-on-the-qnx-80-target)** · **[Build](#build-host-windows-or-linux)**
 
 ![Results page generated from the QNX 8.0 run: 32/34 checks, kinematic RTK solutions computed on the target plotted at centimetre scale](docs/report-preview.png)
 
@@ -24,7 +24,7 @@
 | **QNX version** | QNX SDP 8.0 (QNX Everywhere licence) |
 | **Target** | QNX 8.0 x86_64 in a VMware VM (`mkqnximage --type=vmware`); an aarch64le toolchain is included but has not been run on hardware |
 | **Toolchain** | `qcc` / `q++` 12.2 (`gcc_ntox86_64`) through the CMake toolchain [`qnx/qnx-x86_64.cmake`](qnx/qnx-x86_64.cmake), from a Windows 11 host |
-| **Proof it runs on QNX** | [Live test run over SSH in the video](VIDEO_LINK), [results page from the target](docs/qnx-run-report.html), [benchmark](#real-time-benchmark-the-qnx-part) |
+| **Proof it runs on QNX** | [Live test run over SSH in the video](https://youtu.be/2PndIxQ5CZo), [results page from the target](docs/qnx-run-report.html), [benchmark](#real-time-benchmark-the-qnx-part) |
 
 ---
 
@@ -229,7 +229,7 @@ Both patches that only the QNX target revealed also fix latent problems on other
 | Criterion | The short answer | Evidence |
 |---|---|---|
 | **Technological Implementation** | A 182k-line C library cross-built with the QNX SDP 8.0 toolchain. Two QNX-only defects were found on the target, fixed at the root and reproduced on Linux. There is an on-target regression suite against Linux references, and a real-time benchmark using `ClockCycles`, `SCHED_FIFO`, `mlockall` and absolute timers. | [What had to change](#what-had-to-change-and-why), [evidence table](#how-it-uses-qnx-evidence-for-reviewers), [`bench/rtkbench.c`](bench/rtkbench.c) |
-| **Design** | A complete, reproducible port: one-command build from Windows or Linux, pinned upstream, a test runner, a benchmark script, a generated results page and honest run notes for the next person | [Build](#build-host-windows-or-linux), [results page](docs/qnx-run-report.html), [video](VIDEO_LINK) |
+| **Design** | A complete, reproducible port: one-command build from Windows or Linux, pinned upstream, a test runner, a benchmark script, a generated results page and honest run notes for the next person | [Build](#build-host-windows-or-linux), [results page](docs/qnx-run-report.html), [video](https://youtu.be/2PndIxQ5CZo) |
 | **Potential Impact** | Centimetre GNSS is core to autonomous vehicles, agricultural robots, drones and surveying, all QNX markets. Now it builds on QNX and the fixes are on their way upstream, so every RTKLIB user benefits, not only this repository. | [Upstream PR #975](https://github.com/rtklibexplorer/RTKLIB/pull/975) |
 | **Innovation & AI Creativity** | Verification goes beyond "it compiles": every epoch is compared to Linux, and a controlled 1-ULP math-library experiment explains the one class of difference instead of hiding it. The port was scoped with the author's own tool, [qnx-port-doctor](https://github.com/Madhavan20906/qnx-port-doctor), which learned a new rule from this port. | [1-ULP experiment](tools/ulp_experiment.sh), [qnx-port-doctor](https://github.com/Madhavan20906/qnx-port-doctor) |
 

@@ -6,7 +6,7 @@
 **Repo:** https://github.com/Madhavan20906/rtklib-qnx
 **Upstream project:** https://github.com/rtklibexplorer/RTKLIB
 **Pull request:** https://github.com/rtklibexplorer/RTKLIB/pull/975 (open, awaiting maintainer review)
-**Video:** [FILL YouTube link]
+**Video:** https://youtu.be/2PndIxQ5CZo
 
 ---
 
@@ -60,8 +60,8 @@ QNX termios semantics, where QNX's libc and libsocket draw the line, and how to 
 ## What's next
 Follow up on the upstream PR (RTKLIB#975), add a qnx-ports build-files entry, test `rtkrcv` live with a u-blox receiver on a Raspberry Pi 5, and run RTKLIB's real-time server under adaptive partitioning.
 
-## Also upstreamed
-A small fix to **eclipse-paho/paho.mqtt.c** found during this work: its trace header reads `/proc/version`, missing on QNX/macOS/BSD; I wrote a `uname()` fallback, ready to submit (Eclipse requires a signed contributor agreement first).
+## Also found (not yet upstreamed)
+A small fix to **eclipse-paho/paho.mqtt.c** found during this work: its trace header reads `/proc/version`, missing on QNX/macOS/BSD; I wrote a `uname()` fallback. It has not been submitted yet, because Eclipse requires a signed contributor agreement first.
 
 ## Evidence of QNX use (for reviewers)
 | What | Where |

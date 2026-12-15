@@ -185,7 +185,8 @@ def cdf_plot(runs, small=False):
             o.append(f'<text x="{x:.1f}" y="{y:.1f}" class="cl" text-anchor="{"start" if right else "end"}">{esc(a)}'
                      f'<tspan x="{x:.1f}" dy="18">{esc(b)}</tspan></text>')
             break
-    o.append(f'<text x="{(W + L) / 2}" y="{H - 6}" class="tick" text-anchor="middle">epoch response time (release jitter + solve){'' if small else ', log scale'}</text>'
+    log_note = '' if small else ', log scale'
+    o.append(f'<text x="{(W + L) / 2}" y="{H - 6}" class="tick" text-anchor="middle">epoch response time (release jitter + solve){log_note}</text>'
              f'<text x="12" y="{(T + H - B) / 2:.1f}" class="tick" text-anchor="middle" transform="rotate(-90 12 {(T + H - B) / 2:.1f})">share of epochs</text>')
     o.append("</svg>")
     return "".join(o)

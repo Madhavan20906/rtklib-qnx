@@ -94,7 +94,17 @@ The runner has been validated on the host: 34/34 pass, it is POSIX `sh` (checked
 | kinematic | 120 / 115 | 114 / 33 | 15, positions agree to 0.0 cm |
 | combined forward/backward | 120 / 120 | 43 / 82 | 13, positions agree to 0.0 cm |
 
-RTK kinematic mode resolves integer carrier-phase ambiguities with a ratio test, a hard threshold. A last-bit difference in a floating-point result (the platform math library is the likely source) can flip one fix/float decision, and the Kalman filter state then diverges from that epoch on. Where both platforms fix, they produce the same position to the centimetre. The Linux reference is stable across `-O0`, `-O2` and `-O3` builds (33 and 82 fixed epochs every time), so this is not compiler optimisation. Valgrind reports no uninitialised reads in this mode. Neither platform is systematically better: QNX fixes more epochs in one mode and fewer in the other. These two checks are reported as **FAIL** because the criterion was bit-identical output, and we are not loosening it after the fact.
+RTK kinematic mode resolves integer carrier-phase ambiguities with a ratio test, a hard threshold. A last-bit difference in a floating-point result can flip one fix/float decision, and the Kalman filter state then diverges from that epoch on. Where both platforms fix, they produce the same position to the centimetre. The Linux reference is stable across `-O0`, `-O2` and `-O3` builds (33 and 82 fixed epochs every time), so this is not compiler optimisation. Valgrind reports no uninitialised reads in this mode.
+
+**A controlled experiment on Linux reproduces the QNX pattern.** [`tools/ulp_experiment.sh`](tools/ulp_experiment.sh) preloads a shim that moves every result of `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log` and `pow` by one unit in the last place. That is the size of the difference between two correct math libraries, such as glibc and QNX's libm. Then it re-runs all five cases, still on Linux:
+
+| Mode | On QNX 8.0 | Linux with a 1-ULP math shift |
+|---|---|---|
+| single, DGPS, static | identical to Linux | positions and fix quality identical |
+| kinematic | 33 → 114 fixed epochs | 33 → 65 fixed epochs |
+| combined | 82 → 43 fixed epochs | 82 → 74 fixed epochs |
+
+The same three modes are immune and the same two diverge. So the kinematic difference is a property of ambiguity resolution, not of QNX. A tie-reversing `qsort` changed nothing, which rules out sort order. Bit-identical kinematic output across two operating systems is therefore not achievable, even between two math libraries on the same OS. Neither platform is systematically better: QNX fixes more epochs in one mode and fewer in the other. These two checks are reported as **FAIL** because the criterion was bit-identical output, and we are not loosening it after the fact.
 
 ## Real-time benchmark (the QNX part)
 

@@ -61,7 +61,7 @@ scp -r root@<target-ip>:rtklib-x86_64/out .
 python scripts/make_report.py out                                # -> out/report.html
 ```
 
-![Results page (preview from a Linux host run; replace with the QNX run)](docs/report-preview.png)
+![Results page](docs/report-preview.png)
 
 `run_tests_qnx.sh` runs:
 1. **RTKLIB's unit tests**: matrix, time, coordinates, RINEX, LAMBDA, atmosphere, ephemerides, geoid, PPP, IONEX, TLE, FTP/HTTP download lifecycle (14 scenarios), NTRIP caster timeout.
@@ -73,7 +73,18 @@ The runner has been validated on the host: 34/34 pass, it is POSIX `sh` (checked
 | Platform | Unit tests | Positioning regression | convbin | Total |
 |---|---|---|---|---|
 | Linux x86_64 (host, reference) | 28/28 | 5/5 identical | identical | **34/34** |
-| **QNX 8.0 x86_64 (VMware)** | `__/28` | `__/5` | `__` | `__/34` |
+| **QNX 8.0 x86_64 (VMware)** | **28/28** (after patch 0005) | **3/5 identical**, 2 diverge (below) | **identical** (2,484 lines) | **32/34** |
+
+**First run on QNX: 26/34.** Five unit tests crashed with a memory fault (stack overflow, fixed upstream-style in patch 0005) and convbin "differed" on every line because Git for Windows had given the reference file CRLF line endings (the runner now ignores line endings). Both causes were reproduced on Linux before fixing.
+
+**The two remaining differences are real, and explained.** Single, DGPS and static positioning are **bit-identical** to Linux. The two RTK kinematic modes are not:
+
+| Mode | Epochs (QNX / Linux) | Fixed (Q=1) epochs (QNX / Linux) | Epochs fixed on both platforms |
+|---|---|---|---|
+| kinematic | 120 / 115 | 114 / 33 | 15, positions agree to 0.0 cm |
+| combined forward/backward | 120 / 120 | 43 / 82 | 13, positions agree to 0.0 cm |
+
+RTK kinematic mode resolves integer carrier-phase ambiguities with a ratio test, a hard threshold. A last-bit difference in a floating-point result (the platform math library is the likely source) can flip one fix/float decision, and the Kalman filter state then diverges from that epoch on. Where both platforms fix, they produce the same position to the centimetre. The Linux reference is stable across `-O0`, `-O2` and `-O3` builds (33 and 82 fixed epochs every time), so this is not compiler optimisation. Valgrind reports no uninitialised reads in this mode. Neither platform is systematically better: QNX fixes more epochs in one mode and fewer in the other. These two checks are reported as **FAIL** because the criterion was bit-identical output, and we are not loosening it after the fact.
 
 ## Real-time benchmark (the QNX part)
 

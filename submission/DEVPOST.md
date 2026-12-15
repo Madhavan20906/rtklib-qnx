@@ -27,12 +27,16 @@ Autonomous vehicles, agricultural robots and drones need positions accurate to c
 1. **CMake:** `target_link_libraries(rtklib m pthread)` hard-codes a Linux library name, and the socket code needs QNX's `libsocket`. → `Threads::Threads` + `socket` on QNX.
 2. **Serial:** QNX took the "regular Linux" branch, which uses `B460800`/`B921600`; those aren't in QNX termios, so the build failed. QNX encodes `speed_t` as the numeric bit rate, so a `__QNX__` branch keeps the full 300–921600 range (RTK receivers run at 460800+).
 3. **Tests:** `find_package(BLAS/LAPACK REQUIRED)` made the **whole project fail to configure** without BLAS, which the QNX SDP doesn't ship. RTKLIB only uses it with `-DLAPACK`. → Optional. (Verified: unpatched upstream fails to configure without BLAS; patched passes 70/70 tests on Linux.)
+4. **rtkrcv:** `vt.c` asks for `_POSIX_C_SOURCE 2` (1992) but includes `<pthread.h>`; QNX's strict headers refuse threads below POSIX.1b-1993 and stop the build. → `200112L`, like every other RTKLIB file. Found by the first QNX cross-build.
+5. **Unit tests:** five tests put `nav_t`/`obs_t`/`tle_t` on the stack (~1 MB) and crashed on QNX with a memory fault. → `static`; they now pass even on a 256 KB stack. Found on the QNX target, reproduced on Linux with `ulimit -s 512`.
 
 ## Results
 | Platform | Unit tests | Positioning regression | convbin | Total |
 |---|---|---|---|---|
 | Linux x86_64 (reference) | 28/28 | 5/5 identical | identical | 34/34 |
-| **QNX 8.0 x86_64 (VMware)** | [FILL] | [FILL] | [FILL] | [FILL] |
+| **QNX 8.0 x86_64 (VMware)** | 28/28 | 3/5 bit-identical | identical | 32/34 |
+
+The first QNX run was 26/34. Five unit tests crashed: they put ~1 MB on the stack, fine on Linux's 8 MB main stack, not on QNX's smaller default (patch 5). The convbin "failure" was Windows line endings in the reference file. The two remaining differences are the RTK kinematic modes: integer ambiguity resolution is a hard threshold, so a last-bit floating-point difference flips a fix/float decision and the filter diverges. Where both platforms fix, positions agree to 0.0 cm; the Linux result is identical at -O0/-O2/-O3 and Valgrind-clean. I kept them as FAIL rather than loosen the criterion.
 
 | rtkbench, 10 Hz | Solve p99 / max | Jitter p99 / max | Misses |
 |---|---|---|---|

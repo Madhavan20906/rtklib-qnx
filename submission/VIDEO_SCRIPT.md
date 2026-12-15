@@ -5,7 +5,7 @@
 | Time | Screen | Say |
 |---|---|---|
 | 0:00–0:15 | README header | "Autonomous vehicles and robots need centimeter positioning. RTKLIB is the open-source engine for it, and until now it didn't build on QNX." |
-| 0:15–0:45 | The 3 patches in VS Code | "Three problems: a hard-coded pthread library and a missing libsocket; serial baud constants QNX doesn't define, which I fixed with QNX's numeric speed_t; and tests that refused to configure without BLAS. One patch each, written for upstream." |
+| 0:15–0:45 | The 4 patches in VS Code | "Four problems: a hard-coded pthread library and a missing libsocket; serial baud constants QNX doesn't define, which I fixed with QNX's numeric speed_t; tests that refused to configure without BLAS; and rtkrcv asking for a 1992 POSIX level that QNX's strict headers reject. One patch each, written for upstream." |
 | 0:45–1:00 | Host: `scripts\build-qnx.bat x86_64` (sped up) | "One command fetches upstream at a pinned commit, patches it and cross-builds with qcc." |
 | 1:00–1:35 | VM: `sh run_tests_qnx.sh` | Let it scroll. "RTKLIB's own unit tests, then positioning in five modes compared epoch by epoch with Linux, then receiver decoding line for line." Freeze on "34 passed, 0 failed". |
 | 1:35–2:15 | VM: `rtkbench` three runs (idle/RT, load/RT, load/naive) | "rtkbench feeds real GNSS data through RTKLIB's live solver at 10 Hz. At real-time priority, with every core saturated, solve latency stays at [FILL] and there are zero misses. At the same priority as the load: [FILL] misses. That's why this belongs on QNX." |

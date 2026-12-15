@@ -1,0 +1,30 @@
+From b5321a5e1585ea5fb2337e9f772077c415350480 Mon Sep 17 00:00:00 2001
+From: Madhavan P <port@local>
+Date: Tue, 15 Dec 2026 09:47:15 +0530
+Subject: [PATCH 4/4] rtkrcv: raise _POSIX_C_SOURCE in vt.c to 200112L
+
+vt.c requested _POSIX_C_SOURCE 2 (POSIX.2, 1992). It includes rtklib.h,
+which includes <pthread.h>; strict POSIX headers such as QNX's refuse
+pthreads below POSIX.1b-1993 and stop the build. 200112L matches every
+other rtklib source file and only exposes more interfaces, so builds on
+Linux and macOS are unaffected.
+---
+ app/consapp/rtkrcv/vt.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/consapp/rtkrcv/vt.c b/app/consapp/rtkrcv/vt.c
+index 5e90693..d46945f 100644
+--- a/app/consapp/rtkrcv/vt.c
++++ b/app/consapp/rtkrcv/vt.c
+@@ -8,7 +8,7 @@
+ *           2016/09/19 1.1  change api vt_open()
+ *-----------------------------------------------------------------------------*/
+ #ifndef WIN32
+-#define _POSIX_C_SOURCE 2
++#define _POSIX_C_SOURCE 200112L
+ #endif
+ #include <stdio.h>
+ #include <stdlib.h>
+-- 
+2.43.0
+

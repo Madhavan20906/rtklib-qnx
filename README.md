@@ -8,7 +8,7 @@ This repository is the porting work only. Upstream is referenced by URL and comm
 
 | | |
 |---|---|
-| `patches/` | 3 upstream-ready patches (`git format-patch`, with rationale in each commit message) |
+| `patches/` | 4 upstream-ready patches (`git format-patch`, with rationale in each commit message) |
 | `qnx/` | CMake toolchains for QNX 8.0 x86_64 and aarch64le |
 | `scripts/build-qnx.sh` / `.bat` | fetch upstream at the pinned commit → apply patches → cross-build → stage for the target |
 | `scripts/run_tests_qnx.sh` | on-target test runner: RTKLIB unit tests + bit-for-bit regression against Linux reference outputs |
@@ -30,8 +30,9 @@ Found with [qnx-port-doctor](https://github.com/Madhavan20906/qnx-port-doctor) (
 | `0001` cmake | `target_link_libraries(rtklib m pthread)` hard-codes a Linux library name. The stream layer uses BSD sockets, which QNX keeps in **libsocket**. | Link `Threads::Threads` (correct on every platform) and add `socket` when `CMAKE_SYSTEM_NAME` is `QNX`. |
 | `0002` stream | Serial setup takes the "regular Linux" branch, which uses `B460800`/`B921600`. Those macros are not part of QNX's termios, so the build fails. | New `__QNX__` branch. QNX encodes `speed_t` as the numeric bit rate, so the full 300–921600 table is kept (the u-blox/Septentrio receivers RTK users run at 460800+ still work). Also defines `_QNX_SOURCE` beside the existing `_DARWIN_C_SOURCE`. |
 | `0003` tests | `find_package(BLAS/LAPACK REQUIRED)` makes the **whole project fail to configure** when they are absent. The QNX SDP does not ship them, and RTKLIB only uses them with `-DLAPACK`. | Look them up `QUIET`ly and link them only if found. This also fixes configuring on minimal Linux hosts (verified: unpatched upstream fails to configure without BLAS). |
+| `0004` rtkrcv | `vt.c` asks for `_POSIX_C_SOURCE 2` (POSIX.2, 1992) but includes `<pthread.h>` via `rtklib.h`. QNX's strict headers refuse pthreads below POSIX.1b-1993, so `rtkrcv` **does not compile**. Found when cross-compiling on QNX SDP 8.0. | Raise it to `200112L`, the value every other RTKLIB source already uses. It only exposes more interfaces, so other platforms are unaffected. |
 
-All three patches keep Linux green: patched upstream passes **70/70** of its own CTest suite natively (and in CI, `.github/workflows/native.yml`).
+All four patches keep Linux green: patched upstream passes **70/70** of its own CTest suite natively (and in CI, `.github/workflows/native.yml`).
 
 ## Build (host: Windows or Linux)
 

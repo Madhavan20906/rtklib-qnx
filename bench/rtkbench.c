@@ -104,9 +104,9 @@ int main(int argc, char **argv)
     }
     if (!frov || !fbase || !fnav) usage();
 
-    obs_t obs = {0};
-    nav_t nav = {0};
-    sta_t sta[2] = {{{0}}};
+    static obs_t obs = {0};   /* static: nav_t + rtk_t are ~1 MB, more than QNX's default main-thread stack */
+    static nav_t nav = {0};
+    static sta_t sta[2];
     if (readrnx(frov, 1, "", &obs, &nav, sta) < 0 || readrnx(fbase, 2, "", &obs, &nav, sta + 1) < 0 ||
         readrnx(fnav, 0, "", NULL, &nav, NULL) < 0) {
         fprintf(stderr, "rtkbench: cannot read input files\n");
@@ -164,7 +164,7 @@ int main(int argc, char **argv)
         fprintf(csv, "loop,epoch,solve_us,jitter_us,quality,lat,lon,h\n");
     }
 
-    rtk_t rtk;
+    static rtk_t rtk;
     for (int l = 0; l < loops; l++) {
         rtkinit(&rtk, &popt);
         for (int e = 0; e < nep; e++) {

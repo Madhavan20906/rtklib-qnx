@@ -1,0 +1,276 @@
+From a0ea97988736251897122393c3bea072b8490023 Mon Sep 17 00:00:00 2001
+From: Madhavan P <port@local>
+Date: Tue, 15 Dec 2026 10:00:16 +0530
+Subject: [PATCH 5/5] test: keep large RTKLIB structs off the stack in unit tests
+
+t_rinex, t_preceph, t_gloeph, t_ionex and t_tle declare nav_t, obs_t,
+pcvs_t and tle_t as locals. Together they need about 1 MB of stack.
+Linux gives the main thread 8 MB, so this goes unnoticed, but QNX gives
+the main thread a much smaller stack and all five tests crash with a
+memory fault before printing anything (reproducible on Linux with
+ulimit -s 512).
+
+Declare them static. Each test function runs once, so behaviour is
+unchanged; the tests now pass with a 256 KB stack.
+---
+ test/utest/t_gloeph.c  | 12 ++++++------
+ test/utest/t_ionex.c   |  8 ++++----
+ test/utest/t_preceph.c | 12 ++++++------
+ test/utest/t_rinex.c   | 20 ++++++++++----------
+ test/utest/t_tle.c     | 10 +++++-----
+ 5 files changed, 31 insertions(+), 31 deletions(-)
+
+diff --git a/test/utest/t_gloeph.c b/test/utest/t_gloeph.c
+index f21ce76..41dcf9f 100644
+--- a/test/utest/t_gloeph.c
++++ b/test/utest/t_gloeph.c
+@@ -27,7 +27,7 @@ void utest1(void)
+ {
+     char file1[]="../data/rinex/brdd0910.09g";
+     char file2[]="../data/rinex/brdc0910.09g";
+-    nav_t nav={0};
++    static nav_t nav={0};
+ 
+     readrnx(file1,1,"",NULL,&nav,NULL);
+         assert(nav.ng==0);
+@@ -42,7 +42,7 @@ void utest2(void)
+ {
+     char *file1="../data/sp3/igl15253.sp4";
+     char *file2="../data/sp3/igl15253.sp3";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     double tow,*pos;
+     int i,week,sat;
+ 
+@@ -69,7 +69,7 @@ void utest3(void)
+ {
+     gtime_t time;
+     char file[]="../data/rinex/brdc0910.09g";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     double ep[]={2009,4,1,0,0,0};
+     double tspan=86400.0,tint=30.0,tow;
+     double rs[6],dts[2];
+@@ -100,7 +100,7 @@ void utest4(void)
+ {
+     char *file1="../data/rinex/brdc0910.09g";
+     char *file2="../data/sp3/igl15253.sp3";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     double ep[]={2009,4,1,0,0,0};
+     gtime_t time=epoch2time(ep);
+     double tspan=86400.0,tint=30.0,tow;
+@@ -135,7 +135,7 @@ void utest5(void)
+     char *file="../../data/ant/igs14.atx",id[8];
+     double ep[]={2009,4,1,0,0,0};
+     gtime_t time=epoch2time(ep);
+-    nav_t nav={0};
++    static nav_t nav={0};
+     int i,stat;
+ 
+     stat=readsap(file,time,&nav);
+@@ -167,7 +167,7 @@ void utest6(void)
+     double rs1[6],dts1[2],rs2[6],dts2[2],dr[3],ddts;
+     double var1,var2;
+     gtime_t time=epoch2time(ep);
+-    nav_t nav={0};
++    static nav_t nav={0};
+     int i,j,sat,week,svh1,svh2;
+ 
+     readrnx(file1,1,"",NULL,&nav,NULL);
+diff --git a/test/utest/t_ionex.c b/test/utest/t_ionex.c
+index b23b576..8a7373f 100644
+--- a/test/utest/t_ionex.c
++++ b/test/utest/t_ionex.c
+@@ -61,7 +61,7 @@ void utest1(void)
+     char *file1="../data/sp3/igrg3380.10j";
+     char *file2="../data/sp3/igrg3380.10i";
+     char *file3="../data/sp3/igrg33*0.10i";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     
+     printf("file=%s\n",file1);
+     readtec(file1,&nav,0);
+@@ -87,7 +87,7 @@ void utest1(void)
+ void utest2(void)
+ {
+     char *file3="../data/sp3/igrg33*0.10i";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     gtime_t time1,time2,time3,time4;
+     double ep1  []={2010,12, 4, 0, 0, 0};
+     double ep2  []={2010,12, 5,23,59,59};
+@@ -140,7 +140,7 @@ void utest3(void)
+ {
+     FILE *fp;
+     char *file3="../data/sp3/igrg33*0.10i";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     gtime_t time1;
+     double ep1[]={2010,12, 5, 0, 0, 0};
+     double delay,var,pos[3]={0},azel[]={0.0,PI/2};
+@@ -196,7 +196,7 @@ void utest4(void)
+ {
+     FILE *fp;
+     char *file3="../data/sp3/igrg33*0.10i";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     gtime_t time1;
+     double ep1[]={2010,12, 3,12, 0, 0};
+     double delay,var,pos[3]={25*D2R,135*D2R,0};
+diff --git a/test/utest/t_preceph.c b/test/utest/t_preceph.c
+index 0cca4d9..20b9b73 100644
+--- a/test/utest/t_preceph.c
++++ b/test/utest/t_preceph.c
+@@ -38,7 +38,7 @@ void utest1(void)
+     char *file1="../data/sp3/igs15904.sp4";
+     char *file2="../data/sp3/igs15904.sp3";
+     char *file3="../data/sp3/igs1590*.sp3";
+-    nav_t nav={0};
++    static nav_t nav={0};
+ 
+     printf("file=%s\n",file1);
+     readsp3(file1,&nav,0);
+@@ -63,7 +63,7 @@ void utest2(void)
+     double ep2[]={2006,11,4,23,59,59};
+     char *file1="../data/sp3/igs06.atx";
+     char *file2="../../data/ant/igs14.atx";
+-    pcvs_t pcvs={0};
++    static pcvs_t pcvs={0};
+     pcv_t *pcv;
+     gtime_t time;
+     int i,stat;
+@@ -93,7 +93,7 @@ void utest3(void)
+     char *file1="../data/sp3/igs15904.cls";
+     char *file2="../data/sp3/igs15904.clk";
+     char *file3="../data/sp3/igs1590*.clk";
+-    nav_t nav={0};
++    static nav_t nav={0};
+ 
+     printf("file=%s\n",file1);
+     readrnxc(file1,&nav);
+@@ -119,7 +119,7 @@ void utest4(void)
+     FILE *fp;
+     char *file1="../data/sp3/igs1590*.sp3"; /* 2010/7/1 */
+     char *file2="../data/sp3/igs1590*.clk"; /* 2010/7/1 */
+-    nav_t nav={0};
++    static nav_t nav={0};
+     int i,j,stat,sat;
+     double ep[]={2010,7,1,0,0,0};
+     double rs[6]={0},dts[2]={0};
+@@ -160,9 +160,9 @@ void utest5(void)
+     char *file2="../data/sp3/igs1590*.clk"; /* 2010/7/1 */
+     char *file3="../../data/ant/igs14.atx";
+     char *file4="../data/rinex/brdc*.10n";
+-    pcvs_t pcvs={0};
++    static pcvs_t pcvs={0};
+     pcv_t *pcv;
+-    nav_t nav={0};
++    static nav_t nav={0};
+     int i,stat,sat,svh;
+     double ep[]={2010,7,1,0,0,0};
+     double rs1[6]={0},dts1[2]={0},rs2[6]={0},dts2[2]={0};
+diff --git a/test/utest/t_rinex.c b/test/utest/t_rinex.c
+index b655207..58bb985 100644
+--- a/test/utest/t_rinex.c
++++ b/test/utest/t_rinex.c
+@@ -65,9 +65,9 @@ void utest1(void)
+     char file4[]="../data/rinex/07590920.05n";
+     char file5[]="../data/rinex/30400920.05o";
+     char file6[]="../data/rinex/30400920.05n";
+-    obs_t obs={0};
+-    nav_t nav={0};
+-    sta_t sta={""};
++    static obs_t obs={0};
++    static nav_t nav={0};
++    static sta_t sta={""};
+     int n,stat;
+ 
+     stat=readrnx(file1,1,"",&obs,&nav,&sta);
+@@ -103,9 +103,9 @@ void utest2(void)
+     char file1[]="../data/rinex/07590920.05o";
+     char file2[]="../data/rinex/07590920.05n";
+     int n;
+-    obs_t obs={0};
+-    nav_t nav={0};
+-    sta_t sta={""};
++    static obs_t obs={0};
++    static nav_t nav={0};
++    static sta_t sta={""};
+ 
+     ts=epoch2time(ep1);
+     te=epoch2time(ep2);
+@@ -154,7 +154,7 @@ static rnxopt_t opt2= {
+ /* outrneobsh() */
+ void utest3(void)
+ {
+-    nav_t nav={0};
++    static nav_t nav={0};
+ 
+     outrnxobsh(stdout,&opt1,&nav);
+     outrnxobsh(stdout,&opt2,&nav);
+@@ -165,7 +165,7 @@ void utest3(void)
+ void utest4(void)
+ {
+     char file[]="../data/rinex/07590920.05o";
+-    obs_t obs={0};
++    static obs_t obs={0};
+     int i,j;
+ 
+     readrnx(file,1,"",&obs,NULL,NULL);
+@@ -184,7 +184,7 @@ void utest5(void)
+     char file1[]="../data/rinex/07590920.05n";
+     double ion[]={1E9,2E-4,3E8,4E3,-4E-3,-5E99,-6E-33,-9E-123};
+     double utc[]={1E9,2E4,3E2,-9999};
+-    nav_t nav={0};
++    static nav_t nav={0};
+     int i;
+     for (i=0;i<8;i++) nav.ion_gps[i]=ion[i];
+     for (i=0;i<4;i++) nav.utc_gps[i]=utc[i];
+@@ -200,7 +200,7 @@ void utest5(void)
+ void utest6(void)
+ {
+     char file[]="../data/rinex/07590920.05n";
+-    nav_t nav={0};
++    static nav_t nav={0};
+     int i;
+     readrnx(file,1,"",NULL,&nav,NULL);
+     for (i=0;i<nav.n;i++) {
+diff --git a/test/utest/t_tle.c b/test/utest/t_tle.c
+index 6f16788..b8a2d51 100644
+--- a/test/utest/t_tle.c
++++ b/test/utest/t_tle.c
+@@ -41,7 +41,7 @@ static void utest1(void)
+     const char *file1="../data/tle/tle_sgp4.err";
+     const char *file2="../data/tle/tle_sgp4.txt";
+     const char *file3="../data/tle/tle_nav.txt";
+-    tle_t tle={0};
++    static tle_t tle={0};
+     int stat;
+ 
+     stat=tle_read(file1,&tle);
+@@ -66,7 +66,7 @@ static void utest2(void)
+ {
+     const char *file2="../data/tle/tle_sgp4.txt";
+     const double ep0[6]={1980,10,1};
+-    tle_t tle={0};
++    static tle_t tle={0};
+     gtime_t epoch;
+     double min,rs[6];
+     int i,stat;
+@@ -100,9 +100,9 @@ static void utest3(void)
+     const char *file2="../data/tle/TLE_GNSS_20121101.txt";
+     const char *file3="../data/tle/igs17127.erp";
+     const double ep[6]={2012,10,31,0,0,0};
+-    nav_t nav={0};
+-    erp_t erp={0};
+-    tle_t tle={0};
++    static nav_t nav={0};
++    static erp_t erp={0};
++    static tle_t tle={0};
+     gtime_t time;
+     char sat[8];
+     double rs1[6],rs2[6],ds[6],dts[2],var;
+-- 
+2.43.0
+

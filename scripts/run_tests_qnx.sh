@@ -31,11 +31,27 @@ cd "$HERE"
 
 # compare two .pos files: same epochs and quality flags, positions within 1e-7 deg / 1 cm
 cmp_pos() {
+    # Exact comparison against the Linux reference. On a mismatch it also reports
+    # how the two solutions differ: epochs, fixed (Q=1) epochs, and the largest
+    # horizontal difference over epochs both platforms fixed. CR-insensitive, so
+    # reference files checked out with Windows line endings still compare.
     awk -v name="$3" '
-      FNR==NR { if ($0 !~ /^%/) e[++ne]=$0; next }
-      $0 !~ /^%/ { g[++ng]=$0 }
+      { sub(/\r$/, "") }
+      FNR==NR { if ($0 !~ /^%/ && NF) { e[++ne]=$0; split($0,a); ek[a[1]" "a[2]]=$0; if (a[6]==1) ef++ } next }
+      $0 !~ /^%/ && NF { g[++ng]=$0; split($0,b); gk[b[1]" "b[2]]=$0; if (b[6]==1) gf++ }
+      function summary(   k,a,b,dn,de,dh,mh,nc) {
+        mh=0; nc=0
+        for (k in gk) if (k in ek) {
+          split(ek[k],a); split(gk[k],b)
+          if (a[6]==1 && b[6]==1) {
+            nc++; dn=(a[3]-b[3])*111320; de=(a[4]-b[4])*111320*cos(a[3]*3.14159265/180)
+            dh=sqrt(dn*dn+de*de); if (dh>mh) mh=dh
+          }
+        }
+        return sprintf("; fixed epochs %d vs %d; %d fixed on both agree within %.1f cm", gf+0, ef+0, nc, mh*100)
+      }
       END {
-        if (ne != ng) { printf "epochs %d vs %d\n", ng, ne; exit 1 }
+        if (ne != ng) { printf "epochs %d vs %d%s\n", ng, ne, summary(); exit 1 }
         md=0; bad=0
         for (i=1;i<=ne;i++) {
           split(e[i],a); split(g[i],b)
@@ -43,7 +59,7 @@ cmp_pos() {
           for (k=3;k<=4;k++) { d=a[k]-b[k]; if (d<0) d=-d; if (d>md) md=d; if (d>1e-7) bad++ }
           d=a[5]-b[5]; if (d<0) d=-d; if (d>0.01) bad++
         }
-        if (bad) { printf "%d mismatching values\n", bad; exit 1 }
+        if (bad) { printf "%d mismatching values%s\n", bad, summary(); exit 1 }
         printf "%d epochs identical (max |dlat,dlon| %.1e deg)\n", ne, md
       }' "$1" "$2"
 }
@@ -65,7 +81,7 @@ run static              -p 3 $BASE $D/07590920.05o $D/30400920.05o $D/30400920.0
 echo "== 3. convbin regression (u-blox raw -> RINEX)"; SECTION="Receiver decoding"
 ./bin/convbin test/data/rcvraw/ubx_20080526.ubx -o "$OUT/convbin_ubx.obs" -n "$OUT/convbin_ubx.nav" \
     -f 1 -ts 2008/5/26 6:00 -te 2008/5/26 6:10 > /dev/null 2>&1
-if r=$(awk 'FNR==1{f++} /END OF HEADER/{h[f]=1; next} h[f]{ if (f==1) e[++ne]=$0; else g[++ng]=$0 }
+if r=$(awk '{ sub(/\r$/, "") } FNR==1{f++} /END OF HEADER/{h[f]=1; next} h[f]{ if (f==1) e[++ne]=$0; else g[++ng]=$0 }
       END { if (ne!=ng) {printf "%d vs %d lines\n", ng, ne; exit 1}
             for(i=1;i<=ne;i++) if (e[i]!=g[i]) d++
             if (d) {printf "%d differing lines\n", d; exit 1}

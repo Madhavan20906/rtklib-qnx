@@ -124,7 +124,7 @@ The Linux rows come from a different machine (a 2-vCPU cloud container on a stoc
 
 ## Upstreaming
 
-The patches are written for upstream (one concern per commit, rationale in the message, Linux behaviour unchanged). PR: `<link once opened>`.
+The patches are written for upstream (one concern per commit, rationale in the message, Linux behaviour unchanged). Pull request: [rtklibexplorer/RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975) (5 commits, open, awaiting maintainer review).
 
 ## Notes and limitations
 

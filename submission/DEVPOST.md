@@ -5,7 +5,7 @@
 **Category:** Open-Source Contribution & Ports
 **Repo:** https://github.com/Madhavan20906/rtklib-qnx
 **Upstream project:** https://github.com/rtklibexplorer/RTKLIB
-**Pull request:** [FILL PR URL once opened]
+**Pull request:** https://github.com/rtklibexplorer/RTKLIB/pull/975 (open, awaiting maintainer review)
 **Video:** [FILL YouTube link]
 
 ---

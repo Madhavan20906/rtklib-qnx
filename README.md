@@ -105,9 +105,18 @@ slay cpu_load
 | Linux host, idle, prio 40 (reference) | 660 µs / 1.1 ms / 1.3 ms | 418 / 893 µs | 0 / 360 |
 | Linux host, all cores loaded, prio 40 (reference) | 551 µs / 807 µs / 2.5 ms | **50 / 50 ms** | 0 / 360 |
 | Linux host, all cores loaded, prio 10 (reference) | 677 µs / 987 µs / 1.8 ms | 126 / 138 ms | **15 / 360** |
-| QNX, idle, `-p 40 -L` | `__` | `__` | `__` |
-| QNX, `cpu_load -p 10` on all cores, `-p 40 -L` | `__` | `__` | `__` |
-| QNX, same load, `-p 10` | `__` | `__` | `__` |
+| **QNX 8.0 (VMware), idle, `-p 40 -L`** | 3.5 / 8.3 / 14.8 ms | 2.6 / 4.0 ms | **0 / 1,200** |
+| **QNX, `cpu_load -p 10` on all cores, `-p 40 -L`** | 0.86 / 2.5 / 3.2 ms | 1.4 / 3.9 ms | **0 / 1,200** |
+| **QNX, same load, `-p 10`** | 9.0 / 15.0 / 21.2 ms | 5.6 / 6.0 ms | **0 / 1,200** |
+
+QNX runs: `LOOPS=10 sh bench_qnx.sh`, 1,200 epochs per condition, fix rate 95.0 % in all three (identical solutions).
+
+**What the QNX numbers show.**
+- **With every core saturated, real-time priority protects the solver.** With the load running, the median solve is 0.86 ms at priority 40 and 9.0 ms when the solver shares priority 10 with the load: 10× slower, with p99 latency 6× worse (2.5 ms vs 15.0 ms). The solutions are identical in all three runs; only the timing changes.
+- **The idle run is slower than the loaded run.** This is a VM effect, not a QNX one: when the guest is idle, VMware deschedules its vCPUs and the host CPU clocks down, so each epoch starts "cold". The same pattern shows up in the author's other QNX entry (SOCGuard).
+- **Zero deadline misses everywhere**, because 100 ms per epoch is generous: even the worst same-priority solve (21 ms) fits. A faster receiver rate (20–50 Hz) or a heavier configuration would turn the same-priority tail into misses.
+
+The Linux rows come from a different machine (a 2-vCPU cloud container on a stock, non-RT kernel), so compare their shape, not absolute numbers. There, the loaded real-time run already shows 50 ms jitter, and the same-priority run misses 15 of 360 deadlines.
 
 ## Upstreaming
 

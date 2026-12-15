@@ -41,9 +41,11 @@ The first QNX run was 26/34. Five unit tests crashed: they put ~1 MB on the stac
 | rtkbench, 10 Hz | Solve p99 / max | Jitter p99 / max | Misses |
 |---|---|---|---|
 | Linux host reference, loaded, prio 40 | 807 µs | 50 ms | 0 |
-| QNX idle, prio 40 + mlockall | [FILL] | [FILL] | [FILL] |
-| QNX, all cores loaded, prio 40 | [FILL] | [FILL] | [FILL] |
-| QNX, all cores loaded, prio 10 (same as load) | [FILL] | [FILL] | [FILL] |
+| QNX idle, prio 40 + mlockall | 8.3 / 14.8 ms | 2.6 / 4.0 ms | 0 / 1,200 |
+| QNX, all cores loaded, prio 40 | 2.5 / 3.2 ms | 1.4 / 3.9 ms | 0 / 1,200 |
+| QNX, all cores loaded, prio 10 (same as load) | 15.0 / 21.2 ms | 5.6 / 6.0 ms | 0 / 1,200 |
+
+Under full load, real-time priority keeps the median solve at 0.86 ms; at the load's own priority it is 9.0 ms (10× slower, p99 6× worse), with identical solutions. Idle is slower than loaded because VMware deschedules idle vCPUs (a VM artefact). All runs meet the 100 ms epoch deadline. The Linux row is from a different machine (cloud container, non-RT kernel), shown for shape only.
 
 ## How I built it
 I scanned RTKLIB with my own tool, [qnx-port-doctor](https://github.com/Madhavan20906/qnx-port-doctor) (separate entry), and used its generated CMake toolchain. Then I built natively to find what actually breaks, wrote one patch per problem with its rationale in the commit message, generated the reference outputs on Linux from the same patched sources, and wrote a POSIX `sh` + `awk` test runner (QNX images don't ship Python or ctest).

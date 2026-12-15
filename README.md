@@ -61,7 +61,7 @@ scp -r root@<target-ip>:rtklib-x86_64/out .
 python scripts/make_report.py out                                # -> out/report.html
 ```
 
-![Precision section of the results page, rendered from the Linux x86_64 reference output (expected/kinematic.pos), not from a QNX run](docs/report-preview.png)
+![Results page generated from the QNX 8.0 run: 32/34 checks, kinematic RTK solutions computed on the target plotted at centimetre scale](docs/report-preview.png)
 
 `run_tests_qnx.sh` runs:
 1. **RTKLIB's unit tests**: matrix, time, coordinates, RINEX, LAMBDA, atmosphere, ephemerides, geoid, PPP, IONEX, TLE, FTP/HTTP download lifecycle (14 scenarios), NTRIP caster timeout.
@@ -108,6 +108,8 @@ slay cpu_load
 | **QNX 8.0 (VMware), idle, `-p 40 -L`** | 3.5 / 8.3 / 14.8 ms | 2.6 / 4.0 ms | **0 / 1,200** |
 | **QNX, `cpu_load -p 10` on all cores, `-p 40 -L`** | 0.86 / 2.5 / 3.2 ms | 1.4 / 3.9 ms | **0 / 1,200** |
 | **QNX, same load, `-p 10`** | 9.0 / 15.0 / 21.2 ms | 5.6 / 6.0 ms | **0 / 1,200** |
+
+![Response-time distribution of the three QNX benchmark runs against the 100 ms epoch deadline (from the results page)](docs/report-benchmark.png)
 
 QNX runs: `LOOPS=10 sh bench_qnx.sh`, 1,200 epochs per condition, fix rate 95.0 % in all three (identical solutions).
 

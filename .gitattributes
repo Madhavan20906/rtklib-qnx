@@ -2,3 +2,6 @@
 *.sh text eol=lf
 # Reference outputs are compared byte for byte: never convert them
 expected/** -text
+# GitHub language stats: the patches are C changes; the report generator is ancillary tooling
+patches/*.patch linguist-detectable linguist-language=C
+scripts/make_report.py linguist-detectable=false

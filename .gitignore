@@ -2,3 +2,4 @@ rtklib-src/
 build-bench-*/
 stage/
 out/
+upstream/

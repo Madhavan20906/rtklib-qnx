@@ -3,9 +3,6 @@ BSD 2-Clause License
 Copyright (c) 2026, Madhavan P
 All rights reserved.
 
-The patches in patches/ modify RTKLIB (https://github.com/rtklibexplorer/RTKLIB),
-which is distributed under its own BSD 2-clause license; see upstream license.txt.
-
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
 

@@ -1,0 +1,2 @@
+The patches in patches/ modify RTKLIB (https://github.com/rtklibexplorer/RTKLIB),
+which is distributed under its own BSD 2-clause license; see upstream license.txt.

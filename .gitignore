@@ -3,3 +3,4 @@ build-bench-*/
 stage/
 out/
 upstream/
+__pycache__/

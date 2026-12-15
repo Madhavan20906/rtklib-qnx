@@ -241,7 +241,7 @@ Both patches that only the QNX target revealed also fix latent problems on other
 
 ## Project history and credits
 
-Created during the QNX Global Hackathon submission period (Nov 2 – Dec 15, 2026), solo, by Madhavan P. RTKLIB is by T. Takasu and contributors; this port builds on the actively maintained [rtklibexplorer/RTKLIB](https://github.com/rtklibexplorer/RTKLIB) (upstream copyright notice in [`NOTICE`](NOTICE)). The port's own code was written for this submission: patches, toolchains, scripts, `rtkbench`, `cpu_load`, the report generator and the ULP experiment.
+Created during the QNX Global Hackathon submission period (Nov 2 – Dec 15, 2026), solo, by Madhavan P. RTKLIB is by T. Takasu and contributors; this port builds on the actively maintained [rtklibexplorer/RTKLIB](https://github.com/rtklibexplorer/RTKLIB) (upstream licence note in [`NOTICE`](NOTICE)). The port's own code was written for this submission: patches, toolchains, scripts, `rtkbench`, `cpu_load`, the report generator and the ULP experiment.
 
 ## License
 

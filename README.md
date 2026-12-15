@@ -61,7 +61,7 @@ scp -r root@<target-ip>:rtklib-x86_64/out .
 python scripts/make_report.py out                                # -> out/report.html
 ```
 
-![Results page](docs/report-preview.png)
+![Precision section of the results page, rendered from the Linux x86_64 reference output (expected/kinematic.pos), not from a QNX run](docs/report-preview.png)
 
 `run_tests_qnx.sh` runs:
 1. **RTKLIB's unit tests**: matrix, time, coordinates, RINEX, LAMBDA, atmosphere, ephemerides, geoid, PPP, IONEX, TLE, FTP/HTTP download lifecycle (14 scenarios), NTRIP caster timeout.

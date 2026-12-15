@@ -21,7 +21,7 @@ import sys
 
 RUNS = [("idle_rt", "Idle, real-time priority 40", "var(--text)"),
         ("load_rt", "All cores loaded, priority 40", "var(--ok)"),
-        ("load_same_prio", "All cores loaded, same priority as the load", "var(--fault)")]
+        ("load_same_prio", "All cores loaded, same priority as the load", "var(--warn)")]
 PERIOD_US = 100_000
 DASH = {"idle_rt": "dashed"}          # second cue next to colour
 
@@ -133,19 +133,21 @@ def target_plot(pts):
     key = ('<div class="key"><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" class="fix"/></svg>Fixed: integer ambiguities resolved</span>'
            '<span><svg viewBox="0 0 14 14"><path d="M7 1l6 6l-6 6l-6 -6z" class="float"/></svg>Float: ambiguities not yet resolved</span>'
            + ('<span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" class="r95"/></svg>95 % of fixed solutions</span>' if r95 else "") + '</div>')
-    return (f'<div class="hero"><figure><figcaption>10 cm view <span>all solutions in range</span></figcaption>{plot(470, 10.0, (2, 5, 10), 3.5)}</figure>'
+    return (f'<div class="hero"><figure><figcaption>10 cm view <span>solutions within 10 cm of the mean</span></figcaption>{plot(470, 10.0, (2, 5, 10), 3.5)}</figure>'
             f'<div class="side"><figure><figcaption>2 cm view <span>center enlarged 5 times</span></figcaption>{plot(300, 2.0, (1, 2), 4)}</figure>{key}'
             f'<ul class="stats">{stats}</ul></div></div>')
 
 
 # ---------------------------------------------------------------- timing CDF
-def cdf_plot(runs):
-    W, H, L, B, T, Rr = 1100, 400, 66, 52, 14, 20
-    lo, hi = 1, 6                     # 10 us .. 1 s
-    X = lambda us: L + (math.log10(max(us, 10)) - lo) / (hi - lo) * (W - L - Rr)
+def cdf_plot(runs, small=False):
+    W, H, L, B, T, Rr = (480, 400, 66, 56, 14, 16) if small else (1100, 400, 66, 52, 14, 20)
+    lo, hi = 2 if small else 1, 6     # 10 us (small: 100 us) .. 1 s
+    X = lambda us: L + (math.log10(max(us, 10 ** lo)) - lo) / (hi - lo) * (W - L - Rr)
     Y = lambda f: T + (1 - f) * (H - T - B)
-    o = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Distribution of epoch response time per run">']
+    o = [f'<svg class="{"small" if small else "full"}" viewBox="0 0 {W} {H}" role="img" aria-label="Distribution of epoch response time per run">']
     for v, lab in ((10, "10 µs"), (100, "100 µs"), (1000, "1 ms"), (10000, "10 ms"), (100000, "100 ms"), (1000000, "1 s")):
+        if v < 10 ** lo:
+            continue
         o.append(f'<line x1="{X(v):.1f}" y1="{T}" x2="{X(v):.1f}" y2="{H - B}" class="grid"/>'
                  f'<text x="{X(v):.1f}" y="{H - B + 18}" class="tick" text-anchor="middle">{lab}</text>')
     for f in (0, 0.25, 0.5, 0.75, 1.0):
@@ -153,7 +155,7 @@ def cdf_plot(runs):
                  f'<text x="{L - 8}" y="{Y(f) + 4:.1f}" class="tick" text-anchor="end">{int(f * 100)}%</text>')
     o.append(f'<rect x="{X(PERIOD_US):.1f}" y="{T}" width="{W - Rr - X(PERIOD_US):.1f}" height="{H - B - T}" class="late"/>')
     o.append(f'<line x1="{X(PERIOD_US):.1f}" y1="{T}" x2="{X(PERIOD_US):.1f}" y2="{H - B}" class="deadline"/>'
-             f'<text x="{X(PERIOD_US) + 8:.1f}" y="{Y(0.04):.1f}" class="dl">100 ms epoch deadline</text>')
+             f'<text x="{X(PERIOD_US) + 8:.1f}" y="{Y(0.04):.1f}" class="dl">{"deadline" if small else "100 ms epoch deadline"}</text>')
     labels = []
     for key, label, col, rows in runs:
         resp = sorted(s + j for s, j, _ in rows)
@@ -173,7 +175,7 @@ def cdf_plot(runs):
         unique = sum(1 for v in labels if v[2].partition(", ")[0] == a) == 1
         spots = [(b, f, side) for f in (0.5, 0.35, 0.65, 0.8, 0.2, 0.9, 0.1) for side in (False, True)]
         for b, f, right in spots + ([("", f, side) for _, f, side in spots] if unique else []):     # tight: first half only
-            w = 7.6 * max(len(a), len(b))
+            w = (8.6 if small else 7.6) * max(len(a), len(b))
             x, y = X(pct(resp, f)) + (14 if right else -22), Y(f)
             x0, x1, y0, y1 = (x if right else x - w), (x + w if right else x), y - 14, y + 24
             if x0 < L or x1 > W - Rr or any(x0 < u1 and x1 > u0 and y0 < v1 and y1 > v0 for u0, u1, v0, v1 in used) \
@@ -183,7 +185,7 @@ def cdf_plot(runs):
             o.append(f'<text x="{x:.1f}" y="{y:.1f}" class="cl" text-anchor="{"start" if right else "end"}">{esc(a)}'
                      f'<tspan x="{x:.1f}" dy="18">{esc(b)}</tspan></text>')
             break
-    o.append(f'<text x="{(W + L) / 2}" y="{H - 6}" class="tick" text-anchor="middle">epoch response time (release jitter + solve), log scale</text>'
+    o.append(f'<text x="{(W + L) / 2}" y="{H - 6}" class="tick" text-anchor="middle">epoch response time (release jitter + solve){'' if small else ', log scale'}</text>'
              f'<text x="12" y="{(T + H - B) / 2:.1f}" class="tick" text-anchor="middle" transform="rotate(-90 12 {(T + H - B) / 2:.1f})">share of epochs</text>')
     o.append("</svg>")
     return "".join(o)
@@ -232,17 +234,17 @@ def main():
         miss = sum(1 for s, j, _ in rows if s + j > PERIOD_US)
         look = f"--c:{col};--ls:{DASH.get(key, 'solid')}"
         heads.append(f'<div class="run{" bad" if miss else ""}" style="{look}"><h3>{esc(label)}</h3>'
-                     f'<p><b>{fmt_us(pct(solve, .99))}</b><span>99 % of solves finish within this time<br>'
+                     f'<p><b>{fmt_us(pct([s + j for s, j, _ in rows], .99))}</b><span>99 % of epochs answered within this time<br>'
                      f'<em>{miss} of {len(rows)}</em> epochs missed the 100 ms deadline</span></p></div>')
         trs.append(f'<tr><td><span class="sw" style="{look}"></span>{esc(label)}</td>'
-                   f'<td>{fmt_us(pct(solve, .5))}</td><td>{fmt_us(pct(solve, .99))}</td><td>{fmt_us(max(solve))}</td>'
-                   f'<td>{fmt_us(pct(jit, .99))}</td><td>{fmt_us(max(jit))}</td>'
-                   f'<td class="{"bad" if miss else ""}">{miss} / {len(rows)}</td></tr>')
+                   f'<td data-l="Solve p50">{fmt_us(pct(solve, .5))}</td><td data-l="Solve p99">{fmt_us(pct(solve, .99))}</td><td data-l="Solve max">{fmt_us(max(solve))}</td>'
+                   f'<td data-l="Jitter p99">{fmt_us(pct(jit, .99))}</td><td data-l="Jitter max">{fmt_us(max(jit))}</td>'
+                   f'<td data-l="Misses" class="{"bad" if miss else ""}">{miss} / {len(rows)}</td></tr>')
     missing = [label for key, label, _ in RUNS if key not in [x[0] for x in runs]]
     gaps = "" if not runs or not missing else \
         f'<p class="well empty">Not measured in this run: {esc("; ".join(missing))}. Run <code>sh bench_qnx.sh</code> on the target and copy <code>out/</code> again.</p>'
-    timing = (f'<div class="runs">{"".join(heads)}</div>{gaps}<div class="plot well" tabindex="0" role="region" aria-label="Response time distribution">{cdf_plot(runs)}</div>'
-              f'<div class="tbl well" tabindex="0" role="region" aria-label="Timing table"><table><thead>'
+    timing = (f'<div class="runs">{"".join(heads)}</div>{gaps}<div class="plot well">{cdf_plot(runs)}{cdf_plot(runs, small=True)}</div>'
+              f'<div class="tbl well"><table><thead>'
               f'<tr><td></td><th colspan="3" scope="colgroup">Solve time</th><th colspan="2" scope="colgroup">Release jitter</th><td></td></tr>'
               f'<tr><th>Run (10 Hz epochs)</th><th>p50</th><th>p99</th><th>max</th><th>p99</th><th>max</th><th>Deadline misses</th></tr></thead><tbody>{"".join(trs)}</tbody></table></div>') if runs else \
         '<p class="well empty">No benchmark results yet: run <code>sh bench_qnx.sh</code> on the target.</p>'
@@ -251,7 +253,7 @@ def main():
     result = f'<div class="result"><span class="pf{" no" if failed else "" if n else " none"}">{"FAIL" if failed else "PASS" if n else "No checks"}</span><b>{passed}<small> / {n}</small></b></div>'
     verdict = ("No checks recorded" if not n else f"All {passed} checks passed" if not failed else f"{passed} of {passed + failed} checks passed") + \
               (" on QNX 8.0." if is_qnx else f" on {esc(plat_short)} (host reference run).")
-    page = TEMPLATE.format(verdict=verdict, result=result, platform=esc(platform or "not recorded"), target=target, where="target" if is_qnx else "host",
+    page = TEMPLATE.format(title="RTKLIB on QNX 8.0" if is_qnx else "RTKLIB port, host reference run", verdict=verdict, result=result, platform=esc(platform or "not recorded"), target=target, where="target" if is_qnx else "host",
                            date=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), outdir=esc(os.path.basename(os.path.abspath(d)) + "/"),
                            checks="".join(chk) or '<p class="well empty">No checks recorded in results.txt. Run <code>sh run_tests_qnx.sh</code> on the target.</p>', timing=timing,
                            note="" if is_qnx else '<p class="warn"><span>This report was generated from a host run, not from a QNX target. Copy <code>out/</code> from the QNX VM to produce the real one.</span></p>')
@@ -371,13 +373,13 @@ section{{padding-top:40px}}
 .run em{{font-style:normal;font-weight:600;color:var(--text)}}
 .run.bad em{{color:var(--faultink)}}
 .run p{{font-size:14px}}
-.plot{{overflow-x:auto;padding:12px 8px 8px}}
-.plot svg{{display:block;width:100%;height:auto;min-width:760px}}
+.plot{{padding:12px 8px 8px}}
+.plot svg{{display:block;width:100%;height:auto}}.plot .small{{display:none}}
 .grid{{stroke:var(--grid)}}.tick{{font:13px var(--sans);fill:var(--muted)}}
 .late{{fill:var(--fault);opacity:.07}}
 .deadline{{stroke:var(--fault);stroke-width:1.5;stroke-dasharray:7 4}}.dl{{font:600 13px var(--sans);fill:var(--faultink)}}
 .cl{{font:600 14px var(--sans);fill:var(--text)}}
-.tbl{{overflow-x:auto;margin-top:12px}}
+.tbl{{margin-top:12px}}
 table{{width:100%;border-collapse:collapse}}
 th,td{{text-align:right;padding:9px 14px;white-space:nowrap}}
 tbody tr{{border-top:1px solid var(--grid)}}
@@ -388,8 +390,15 @@ td.bad{{color:var(--faultink);font-weight:600}}
 .sw{{display:inline-block;width:22px;border-top:3px var(--ls,solid) var(--c);margin-right:10px;vertical-align:4px}}
 footer{{margin-top:40px;color:var(--muted);font-size:13.5px}}
 
+@media (min-width:1680px){{body{{zoom:1.2}}}}
 @media (max-width:1020px){{
+  th,td{{padding:8px 7px}}
   .hero{{grid-template-columns:minmax(0,1fr)}}.hero>figure{{max-width:560px}}
+}}
+@media screen and (max-width:800px){{
+  .plot svg{{display:none}}.plot .small{{display:block;max-width:560px;margin:auto}}.plot .small :is(.tick,.dl,.cl){{font-size:15px}}
+  table,tbody,tr,td{{display:block}}thead{{display:none}}tbody tr{{padding:12px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
+  td{{padding:0;text-align:left}}td:first-child{{grid-column:1/-1;font-weight:600}}td[data-l]::before{{content:attr(data-l);display:block;color:var(--muted);font-size:13.5px;font-weight:400}}
 }}
 @media (max-width:640px){{
   .wrap{{padding:0 14px 28px}}
@@ -407,7 +416,7 @@ footer{{margin-top:40px;color:var(--muted);font-size:13.5px}}
   .hero{{grid-template-columns:44% minmax(0,1fr);gap:20px}}.side{{grid-template-columns:minmax(0,1fr) auto;gap:12px 16px}}.key{{padding-top:24px}}
   .checks{{grid-template-columns:repeat(3,minmax(0,1fr))}}section{{padding-top:24px}}
   h1{{font-size:39px}}.hero figcaption span{{display:none}}.runs{{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}.run p{{display:block}}.run p b{{font-size:31px;display:block}}#timing{{break-before:page}}.checks code{{font-size:10.5px}}
-  .plot svg{{min-width:0}}th,td{{padding:6px 8px}}
+ th,td{{padding:6px 8px}}
   .hero,.group,.run,.plot,.tbl,table{{break-inside:avoid}}.sh,.intro,.gh{{break-after:avoid}}
 }}
 </style></head><body><main class="wrap">
@@ -418,12 +427,12 @@ footer{{margin-top:40px;color:var(--muted);font-size:13.5px}}
     <label><input class="sr" type="radio" name="th" id="th-auto">Auto</label>
   </div>
 </div>
+{note}
 <div class="top">
-  <div><h1>RTKLIB on QNX 8.0</h1><p class="lead">{verdict}</p></div>
+  <div><h1>{title}</h1><p class="lead">{verdict}</p></div>
   {result}
 </div>
 <dl class="ident"><div><dt>Report generated</dt><dd>{date}</dd></div><div><dt>Result files</dt><dd>{outdir}</dd></div><div><dt>Platform</dt><dd>{platform}</dd></div></dl>
-{note}
 <section id="precision">
   <div class="sh"><h2>Centimeter positioning, computed on the {where}</h2><span class="src">Source: kinematic.pos</span></div>
   <p class="intro">Kinematic RTK solutions for a GSI reference station (rover 0759, base 3040), plotted as offsets from the mean of the fixed solutions.</p>

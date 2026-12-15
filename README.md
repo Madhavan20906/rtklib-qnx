@@ -63,6 +63,8 @@ python scripts/make_report.py out                                # -> out/report
 
 ![Results page generated from the QNX 8.0 run: 32/34 checks, kinematic RTK solutions computed on the target plotted at centimetre scale](docs/report-preview.png)
 
+The full page from that run is in the repo: [`docs/qnx-run-report.html`](docs/qnx-run-report.html) (download it and open it in a browser; it is a single self-contained file).
+
 `run_tests_qnx.sh` runs:
 1. **RTKLIB's unit tests**: matrix, time, coordinates, RINEX, LAMBDA, atmosphere, ephemerides, geoid, PPP, IONEX, TLE, FTP/HTTP download lifecycle (14 scenarios), NTRIP caster timeout.
 2. **Positioning regression**: `rnx2rtkp` in single, DGPS, kinematic RTK, combined forward/backward RTK and static modes. Every epoch is compared with the Linux reference: same epochs, same fix/float quality flags, positions within 1e-7° (≈ 1 cm).

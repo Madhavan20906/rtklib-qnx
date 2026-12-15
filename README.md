@@ -1,6 +1,6 @@
 # rtklib-qnx: centimeter-level GNSS positioning (RTKLIB) on QNX 8.0
 
-**Category:** Open-Source Contribution & Ports · **Upstream:** https://github.com/rtklibexplorer/RTKLIB (pinned to `c89aadd`, 2026-12-10) · **Target:** QNX SDP 8.0, x86_64 (VMware) and aarch64le (Raspberry Pi 4/5) · **Toolchain:** `qcc` / `q++` via CMake
+**Category:** Open-Source Contribution & Ports · **Upstream:** https://github.com/rtklibexplorer/RTKLIB (pinned to `c89aadd`, 2026-12-10) · **Target:** QNX SDP 8.0 x86_64, built and tested in a VMware VM (an aarch64le toolchain is included but has not been run on hardware) · **Toolchain:** `qcc` / `q++` via CMake
 
 [RTKLIB](https://github.com/rtklibexplorer/RTKLIB) is the most widely used open-source engine for **RTK and PPP GNSS positioning**. It turns raw satellite measurements from a rover receiver and a base station into a position accurate to a few centimeters. Autonomous vehicles, agricultural robots, drones and survey equipment use it, and it is exactly the kind of workload that runs next to control software on a safety-relevant computer. Before this port it did not build for QNX: it had no QNX handling, and it is absent from [qnx-ports](https://github.com/qnx-ports/build-files) and [oss.qnx.com](https://oss.qnx.com).
 
@@ -9,7 +9,7 @@ This repository is the porting work only. Upstream is referenced by URL and comm
 | | |
 |---|---|
 | `patches/` | 5 upstream-ready patches (`git format-patch`, with rationale in each commit message) |
-| `qnx/` | CMake toolchains for QNX 8.0 x86_64 and aarch64le |
+| `qnx/` | CMake toolchains for QNX 8.0 x86_64 (tested) and aarch64le (untested) |
 | `scripts/build-qnx.sh` / `.bat` | fetch upstream at the pinned commit → apply patches → cross-build → stage for the target |
 | `scripts/run_tests_qnx.sh` | on-target test runner: RTKLIB unit tests + bit-for-bit regression against Linux reference outputs |
 | `expected/` | reference outputs produced on Linux x86_64 from the same patched sources |
@@ -41,7 +41,7 @@ Requirements: QNX SDP 8.0 (free via QNX Everywhere), git, CMake ≥ 3.16, Ninja 
 
 ```bat
 :: Windows, in a shell where qnxsdp-env.bat has been run
-scripts\build-qnx.bat x86_64          :: or aarch64le for a Raspberry Pi
+scripts\build-qnx.bat x86_64          :: aarch64le is available but untested
 ```
 ```sh
 # Linux
@@ -53,13 +53,21 @@ The result is `stage/rtklib-x86_64/`, containing `bin/` (rnx2rtkp, convbin, pos2
 ## Run and verify on the QNX target
 
 ```sh
-scp -r stage/rtklib-x86_64 root@<target-ip>:
-ssh root@<target-ip>
-cd rtklib-x86_64 && sh run_tests_qnx.sh && sh bench_qnx.sh     # LOOPS=5 sh bench_qnx.sh for a quick run
+scp -r stage/rtklib-x86_64 qnxuser@<target-ip>:/data/home/qnxuser/
+ssh qnxuser@<target-ip>            # then: su   (the benchmark needs root for SCHED_FIFO 40)
+cd /data/home/qnxuser/rtklib-x86_64
+sh run_tests_qnx.sh                # 34 checks, about a minute
+LOOPS=10 sh bench_qnx.sh           # 3 runs of 1,200 epochs, about 6 minutes
 # back on the host:
-scp -r root@<target-ip>:rtklib-x86_64/out .
-python scripts/make_report.py out                                # -> out/report.html
+scp -r qnxuser@<target-ip>:/data/home/qnxuser/rtklib-x86_64/out .
+python scripts/make_report.py out  # -> out/report.html
 ```
+
+Notes from the real run:
+- The staged folder needs about 25 MB. The default VMware image's `/data` partition is only 63 MB, so check `df -h /data` first.
+- From Windows, OpenSSH may need `-c aes128-ctr -o MACs=hmac-sha2-256` to talk to the QNX VM ("Corrupted MAC on input" otherwise).
+- If scripts were checked out with CRLF line endings by an older clone, run them as `tr -d '\r' < run_tests_qnx.sh > t.sh && sh t.sh`. `.gitattributes` now keeps them LF, and the runner ignores CR in reference files.
+- `scp` from Windows drops the executable bit: `chmod +x bin/* test/utest/t_*` on the target.
 
 ![Results page generated from the QNX 8.0 run: 32/34 checks, kinematic RTK solutions computed on the target plotted at centimetre scale](docs/report-preview.png)
 

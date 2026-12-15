@@ -58,17 +58,17 @@ I scanned RTKLIB with my own tool, [qnx-port-doctor](https://github.com/Madhavan
 QNX termios semantics, where QNX's libc and libsocket draw the line, and how to structure a port so it's upstreamable rather than a fork.
 
 ## What's next
-Open the upstream PR (and a qnx-ports build-files entry), test `rtkrcv` live with a u-blox receiver on a Raspberry Pi 5, and run RTKLIB's real-time server under adaptive partitioning.
+Follow up on the upstream PR (RTKLIB#975), add a qnx-ports build-files entry, test `rtkrcv` live with a u-blox receiver on a Raspberry Pi 5, and run RTKLIB's real-time server under adaptive partitioning.
 
 ## Also upstreamed
-A small fix to **eclipse-paho/paho.mqtt.c** found during this work: its trace header reads `/proc/version`, missing on QNX/macOS/BSD; I added a `uname()` fallback. PR: [FILL]
+A small fix to **eclipse-paho/paho.mqtt.c** found during this work: its trace header reads `/proc/version`, missing on QNX/macOS/BSD; I wrote a `uname()` fallback, ready to submit (Eclipse requires a signed contributor agreement first).
 
 ## Evidence of QNX use (for reviewers)
 | What | Where |
 |---|---|
 | QNX-specific code path (`__QNX__` serial rates, `_QNX_SOURCE`) | `patches/0002-stream-support-QNX-serial-bit-rates.patch` |
 | QNX link setup (`libsocket` when `CMAKE_SYSTEM_NAME` is QNX) | `patches/0001-...patch` |
-| QNX toolchains (`qcc`/`q++`, gcc_ntox86_64 / gcc_ntoaarch64le) | `qnx/qnx-x86_64.cmake`, `qnx/qnx-aarch64le.cmake` |
+| QNX toolchains (`qcc`/`q++`, gcc_ntox86_64 tested; gcc_ntoaarch64le included, untested) | `qnx/qnx-x86_64.cmake`, `qnx/qnx-aarch64le.cmake` |
 | QNX timing APIs (`ClockCycles()`, syspage qtime) | `bench/rtkbench.c`: `now_ns` |
 | Target test runner + results | `scripts/run_tests_qnx.sh`, README tables, video |
 
@@ -76,4 +76,4 @@ A small fix to **eclipse-paho/paho.mqtt.c** found during this work: its trace he
 c, qnx, cmake, rtklib, gnss, posix-sh, awk
 
 ## Build and run
-QNX SDP 8.0 · target: VMware x86_64 (aarch64le toolchain included for Raspberry Pi) · toolchain: qcc/q++ via CMake. `scripts\build-qnx.bat x86_64`, then copy `stage/rtklib-x86_64` to the target and run `sh run_tests_qnx.sh`.
+QNX SDP 8.0 · target: x86_64, built and tested in VMware (aarch64le toolchain included, untested) · toolchain: qcc/q++ via CMake. `scripts\build-qnx.bat x86_64`, then copy `stage/rtklib-x86_64` to the target and run `sh run_tests_qnx.sh`.

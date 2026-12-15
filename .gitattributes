@@ -1,0 +1,4 @@
+# Scripts run on the QNX target: keep LF even in a Windows checkout
+*.sh text eol=lf
+# Reference outputs are compared byte for byte: never convert them
+expected/** -text

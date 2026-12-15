@@ -1,25 +1,97 @@
-# rtklib-qnx: centimeter-level GNSS positioning (RTKLIB) on QNX 8.0
+<div align="center">
 
-**Category:** Open-Source Contribution & Ports · **Upstream:** https://github.com/rtklibexplorer/RTKLIB (pinned to `c89aadd`, 2026-12-10) · **Target:** QNX SDP 8.0 x86_64, built and tested in a VMware VM (an aarch64le toolchain is included but has not been run on hardware) · **Toolchain:** `qcc` / `q++` via CMake
+# rtklib-qnx
 
-[RTKLIB](https://github.com/rtklibexplorer/RTKLIB) is the most widely used open-source engine for **RTK and PPP GNSS positioning**. It turns raw satellite measurements from a rover receiver and a base station into a position accurate to a few centimeters. Autonomous vehicles, agricultural robots, drones and survey equipment use it, and it is exactly the kind of workload that runs next to control software on a safety-relevant computer. Before this port it did not build for QNX: it had no QNX handling, and it is absent from [qnx-ports](https://github.com/qnx-ports/build-files) and [oss.qnx.com](https://oss.qnx.com).
+### Centimetre-level GNSS positioning (RTKLIB) ported to QNX 8.0: built with `qcc`, verified against Linux on the target, benchmarked under real-time load, and sent upstream
 
-This repository is the porting work only. Upstream is referenced by URL and commit, not forked.
+[![Category: Open-Source Contribution & Ports](https://img.shields.io/badge/QNX_Global_Hackathon-Open--Source_Contribution_%26_Ports-0C5F63)](https://qnx.devpost.com/)
+[![Upstream PR #975](https://img.shields.io/badge/Upstream_PR-rtklibexplorer%2FRTKLIB%23975-0B6CB0)](https://github.com/rtklibexplorer/RTKLIB/pull/975)
+[![QNX SDP 8.0](https://img.shields.io/badge/QNX_SDP-8.0-171C1E)](https://qnx.software/en/developers/get-started/qnx-everywhere)
+[![native](https://github.com/Madhavan20906/rtklib-qnx/actions/workflows/native.yml/badge.svg)](https://github.com/Madhavan20906/rtklib-qnx/actions/workflows/native.yml)
+[![License: BSD-2-Clause](https://img.shields.io/badge/License-BSD--2--Clause-4D585C)](LICENSE)
+
+**[Demo video (2:39)](VIDEO_LINK)** · **[Upstream PR](https://github.com/rtklibexplorer/RTKLIB/pull/975)** · **[Results on QNX](#results-on-the-qnx-80-target)** · **[Build](#build-host-windows-or-linux)**
+
+![Results page generated from the QNX 8.0 run: 32/34 checks, kinematic RTK solutions computed on the target plotted at centimetre scale](docs/report-preview.png)
+
+</div>
 
 | | |
 |---|---|
-| `patches/` | 5 upstream-ready patches (`git format-patch`, with rationale in each commit message) |
-| `qnx/` | CMake toolchains for QNX 8.0 x86_64 (tested) and aarch64le (untested) |
-| `scripts/build-qnx.sh` / `.bat` | fetch upstream at the pinned commit → apply patches → cross-build → stage for the target |
-| `scripts/run_tests_qnx.sh` | on-target test runner: RTKLIB unit tests + bit-for-bit regression against Linux reference outputs |
-| `expected/` | reference outputs produced on Linux x86_64 from the same patched sources |
-| `bench/rtkbench.c` | **QNX real-time benchmark**: per-epoch RTK solve latency, release jitter and deadline misses under load |
-| `scripts/bench_qnx.sh` | runs the three benchmark conditions on the target |
-| `scripts/make_report.py` | turns a target run into a **results page**: centimeter precision plot, check matrix, response-time distributions |
+| **Category** | Open-Source Contribution & Ports |
+| **Upstream project** | https://github.com/rtklibexplorer/RTKLIB, pinned to `c89aadd` (2026-12-10), referenced by URL and commit (this repository is **not a fork**) |
+| **Upstream pull request** | [rtklibexplorer/RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975): all 5 patches, open, awaiting maintainer review |
+| **QNX version** | QNX SDP 8.0 (QNX Everywhere licence) |
+| **Target** | QNX 8.0 x86_64 in a VMware VM (`mkqnximage --type=vmware`); an aarch64le toolchain is included but has not been run on hardware |
+| **Toolchain** | `qcc` / `q++` 12.2 (`gcc_ntox86_64`) through the CMake toolchain [`qnx/qnx-x86_64.cmake`](qnx/qnx-x86_64.cmake), from a Windows 11 host |
+| **Proof it runs on QNX** | [Live test run over SSH in the video](VIDEO_LINK), [results page from the target](docs/qnx-run-report.html), [benchmark](#real-time-benchmark-the-qnx-part) |
 
-## Demo
+---
 
-`<YouTube link>`
+## In one minute
+
+[RTKLIB](https://github.com/rtklibexplorer/RTKLIB) is the most widely used open-source engine for **RTK and PPP GNSS positioning**. It turns raw satellite measurements from a rover receiver and a base station into a position accurate to a few centimetres. Autonomous vehicles, agricultural robots, drones and survey equipment use it, and it is exactly the kind of workload that runs next to control software on a safety-relevant QNX computer.
+
+**Before this port it did not build for QNX.** It had no QNX handling, and it is absent from [qnx-ports](https://github.com/qnx-ports/build-files) and [oss.qnx.com](https://oss.qnx.com).
+
+**What this repository delivers:**
+
+| | |
+|---|---|
+| **5 upstream-ready patches** | Two found only by building and running on QNX: a POSIX-level compile failure and a stack overflow that crashed five unit tests. All open as [PR #975](https://github.com/rtklibexplorer/RTKLIB/pull/975), with Linux kept green (70/70). |
+| **One-command cross-build** | Fetch upstream at the pinned commit, apply the patches, build with `qcc` and stage everything for the target, from Windows or Linux |
+| **On-target verification** | 34 checks against Linux reference outputs. **32/34 pass**; the two differences are proven to be numerical sensitivity of RTK ambiguity resolution, not port bugs, by a controlled 1-ULP experiment. |
+| **A real-time benchmark** | `rtkbench` runs RTKLIB's per-epoch solver under `SCHED_FIFO` with an absolute 10 Hz timer and `ClockCycles()` timing. It shows the median solve is **10× faster** under full CPU load at real-time priority than at the load's priority. |
+| **A results page** | Centimetre precision plot, check matrix and response-time distributions, generated from the target's output |
+
+## How the port works
+
+```mermaid
+flowchart LR
+    UP["rtklibexplorer/RTKLIB<br/>pinned c89aadd"] --> B
+    P["patches/0001–0005"] --> B
+    TC["qnx/qnx-x86_64.cmake<br/>qcc / q++ 12.2"] --> B
+    B["scripts/build-qnx.bat / .sh<br/>clone · apply · cross-build · stage"] --> ST["stage/rtklib-x86_64<br/>librtklib.so, rnx2rtkp, convbin,<br/>rtkrcv, str2str, rtkbench, cpu_load,<br/>unit tests, data, expected/"]
+    ST -- scp --> Q
+    subgraph Q["QNX 8.0 target"]
+        T["run_tests_qnx.sh<br/>28 unit tests<br/>5 positioning modes<br/>receiver decoding"]
+        BE["bench_qnx.sh<br/>rtkbench x 3 conditions"]
+    end
+    Q -- "out/" --> R["scripts/make_report.py<br/>results page"]
+    P --> PR["Upstream PR #975"]
+```
+
+## How it uses QNX (evidence for reviewers)
+
+| QNX feature | Use in this port | Where |
+|---|---|---|
+| **QNX SDP 8.0 toolchain** (`qcc` / `q++`, `CMAKE_SYSTEM_NAME QNX`, sysroot) | Cross-builds the library, command-line apps, unit tests and benchmark | [`qnx/qnx-x86_64.cmake`](qnx/qnx-x86_64.cmake), [`scripts/build-qnx.bat`](scripts/build-qnx.bat), [`scripts/build-qnx.sh`](scripts/build-qnx.sh) |
+| **libsocket** | BSD sockets live in `libsocket` on QNX; linked when `CMAKE_SYSTEM_NAME` is `QNX` | [`patches/0001`](patches/0001-cmake-link-Threads-Threads-and-libsocket-on-QNX.patch) |
+| **QNX termios** (`__QNX__`, `_QNX_SOURCE`, numeric `speed_t`) | Serial bit rates up to 921600 for GNSS receivers | [`patches/0002`](patches/0002-stream-support-QNX-serial-bit-rates.patch) |
+| **QNX header POSIX-level checks** | `rtkrcv` fails to compile at `_POSIX_C_SOURCE 2`; raised to `200112L` | [`patches/0004`](patches/0004-rtkrcv-raise-POSIX_C_SOURCE-in-vt.c.patch) |
+| **QNX main-thread stack size** | Five unit tests overflowed the stack on QNX only; large structs moved off the stack | [`patches/0005`](patches/0005-test-keep-large-structs-off-the-stack.patch) |
+| **`ClockCycles()` + `SYSPAGE_ENTRY(qtime)->cycles_per_sec`** | Cycle-accurate solve latency | [`bench/rtkbench.c`](bench/rtkbench.c) L42–43 |
+| **`SCHED_FIFO` + `mlockall()`** | Real-time solver thread with locked memory | [`bench/rtkbench.c`](bench/rtkbench.c) L139–142 |
+| **`clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME)`** | Drift-free 10 Hz epoch release, like a live receiver | [`bench/rtkbench.c`](bench/rtkbench.c) L176 |
+| **`rtkpos()`**, the solver `rtkrcv` calls per live epoch | The workload being timed | [`bench/rtkbench.c`](bench/rtkbench.c) L189 |
+| **Priority-controlled CPU load** | Saturates every core at a chosen priority | [`bench/cpu_load.c`](bench/cpu_load.c) |
+
+## Repository layout
+
+| | |
+|---|---|
+| [`patches/`](patches/) | 5 upstream-ready patches (`git format-patch`, with the rationale in each commit message) |
+| [`qnx/`](qnx/) | CMake toolchains for QNX 8.0 x86_64 (tested) and aarch64le (untested) |
+| [`scripts/build-qnx.sh`](scripts/build-qnx.sh) / [`.bat`](scripts/build-qnx.bat) | fetch upstream at the pinned commit, apply patches, cross-build, stage for the target |
+| [`scripts/run_tests_qnx.sh`](scripts/run_tests_qnx.sh) | on-target test runner: RTKLIB unit tests plus regression against Linux reference outputs |
+| [`expected/`](expected/) | reference outputs produced on Linux x86_64 from the same patched sources |
+| [`bench/rtkbench.c`](bench/rtkbench.c), [`bench/cpu_load.c`](bench/cpu_load.c) | **QNX real-time benchmark**: per-epoch RTK solve latency, release jitter and deadline misses under load |
+| [`scripts/bench_qnx.sh`](scripts/bench_qnx.sh) | runs the three benchmark conditions on the target |
+| [`scripts/make_report.py`](scripts/make_report.py) | turns a target run into a **results page** |
+| [`tools/ulp_shift.c`](tools/ulp_shift.c), [`tools/ulp_experiment.sh`](tools/ulp_experiment.sh) | the 1-ULP math-library experiment that explains the kinematic differences |
+| [`docs/`](docs/) | results page and screenshots from the real QNX run, upstream PR text |
+
+---
 
 ## What had to change (and why)
 
@@ -69,9 +141,9 @@ Notes from the real run:
 - If scripts were checked out with CRLF line endings by an older clone, run them as `tr -d '\r' < run_tests_qnx.sh > t.sh && sh t.sh`. `.gitattributes` now keeps them LF, and the runner ignores CR in reference files.
 - `scp` from Windows drops the executable bit: `chmod +x bin/* test/utest/t_*` on the target.
 
-![Results page generated from the QNX 8.0 run: 32/34 checks, kinematic RTK solutions computed on the target plotted at centimetre scale](docs/report-preview.png)
-
 The full page from that run is in the repo: [`docs/qnx-run-report.html`](docs/qnx-run-report.html) (download it and open it in a browser; it is a single self-contained file).
+
+## Results on the QNX 8.0 target
 
 `run_tests_qnx.sh` runs:
 1. **RTKLIB's unit tests**: matrix, time, coordinates, RINEX, LAMBDA, atmosphere, ephemerides, geoid, PPP, IONEX, TLE, FTP/HTTP download lifecycle (14 scenarios), NTRIP caster timeout.
@@ -142,7 +214,24 @@ The Linux rows come from a different machine (a 2-vCPU cloud container on a stoc
 
 ## Upstreaming
 
-The patches are written for upstream (one concern per commit, rationale in the message, Linux behaviour unchanged). Pull request: [rtklibexplorer/RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975) (5 commits, open, awaiting maintainer review).
+The patches are written for upstream:
+- one concern per commit, with the rationale in the commit message;
+- Linux behaviour unchanged (CTest 70/70; compiler warnings identical to the unpatched baseline).
+
+**Pull request:** [rtklibexplorer/RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975), 5 commits, open and awaiting maintainer review. The PR description is also kept in [`docs/upstream-pr.md`](docs/upstream-pr.md). Upstream is actively maintained and merges outside contributions regularly.
+
+Both patches that only the QNX target revealed also fix latent problems on other platforms:
+- **0003** makes configuring possible on minimal Linux hosts without BLAS.
+- **0005** makes the unit tests pass with a 256 KB stack anywhere.
+
+## How rtklib-qnx answers the judging criteria
+
+| Criterion | The short answer | Evidence |
+|---|---|---|
+| **Technological Implementation** | A 182k-line C library cross-built with the QNX SDP 8.0 toolchain. Two QNX-only defects were found on the target, fixed at the root and reproduced on Linux. There is an on-target regression suite against Linux references, and a real-time benchmark using `ClockCycles`, `SCHED_FIFO`, `mlockall` and absolute timers. | [What had to change](#what-had-to-change-and-why), [evidence table](#how-it-uses-qnx-evidence-for-reviewers), [`bench/rtkbench.c`](bench/rtkbench.c) |
+| **Design** | A complete, reproducible port: one-command build from Windows or Linux, pinned upstream, a test runner, a benchmark script, a generated results page and honest run notes for the next person | [Build](#build-host-windows-or-linux), [results page](docs/qnx-run-report.html), [video](VIDEO_LINK) |
+| **Potential Impact** | Centimetre GNSS is core to autonomous vehicles, agricultural robots, drones and surveying, all QNX markets. Now it builds on QNX and the fixes are on their way upstream, so every RTKLIB user benefits, not only this repository. | [Upstream PR #975](https://github.com/rtklibexplorer/RTKLIB/pull/975) |
+| **Innovation & AI Creativity** | Verification goes beyond "it compiles": every epoch is compared to Linux, and a controlled 1-ULP math-library experiment explains the one class of difference instead of hiding it. The port was scoped with the author's own tool, [qnx-port-doctor](https://github.com/Madhavan20906/qnx-port-doctor), which learned a new rule from this port. | [1-ULP experiment](tools/ulp_experiment.sh), [qnx-port-doctor](https://github.com/Madhavan20906/qnx-port-doctor) |
 
 ## Notes and limitations
 
@@ -150,10 +239,10 @@ The patches are written for upstream (one concern per commit, rationale in the m
 - Qt GUI apps are not built (Qt is not part of the default SDP).
 - `expected/` can be regenerated with `NATIVE=1 sh scripts/build-qnx.sh` and the commands in `run_tests_qnx.sh`.
 
-## Project history
+## Project history and credits
 
-Created during the QNX Global Hackathon submission period (Nov 2 – Dec 15, 2026).
+Created during the QNX Global Hackathon submission period (Nov 2 – Dec 15, 2026), solo, by Madhavan P. RTKLIB is by T. Takasu and contributors; this port builds on the actively maintained [rtklibexplorer/RTKLIB](https://github.com/rtklibexplorer/RTKLIB) (upstream copyright notice in [`NOTICE`](NOTICE)). The port's own code was written for this submission: patches, toolchains, scripts, `rtkbench`, `cpu_load`, the report generator and the ULP experiment.
 
 ## License
 
-BSD 2-Clause (matching upstream RTKLIB). See `LICENSE`.
+BSD 2-Clause (matching upstream RTKLIB). See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
